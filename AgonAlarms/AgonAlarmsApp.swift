@@ -1,128 +1,113 @@
 import SwiftUI
-import BackgroundTasks
+import WebKit
 
+/// Agōn for iPhone: the full Agōn web app, plus real alarms (AlarmKit) that follow your routine.
 @main
-struct AgonAlarmsApp: App {
-    @StateObject private var svc = AlarmService.shared
-    @Environment(\.scenePhase) private var phase
-    static let refreshID = "com.agon.alarms.refresh"
-
-    init() {
-        // iOS wakes the app now and then in the background; each time, pull the latest routine
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshID, using: nil) { task in
-            Self.scheduleRefresh()
-            let work = Task { @MainActor in _ = await AlarmService.shared.sync(); task.setTaskCompleted(success: true) }
-            task.expirationHandler = { work.cancel() }
-        }
-    }
-
-    static func scheduleRefresh() {
-        let r = BGAppRefreshTaskRequest(identifier: refreshID)
-        r.earliestBeginDate = Date(timeIntervalSinceNow: 30 * 60)
-        try? BGTaskScheduler.shared.submit(r)
-    }
-
+struct AgonApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .environmentObject(svc)
+            AgonWebView()
+                .ignoresSafeArea()
+                .background(Color(red: 0.035, green: 0.04, blue: 0.06))
                 .preferredColorScheme(.dark)
-                .onOpenURL { url in Task { await svc.handle(url) } }
-        }
-        .onChange(of: phase) { _, p in
-            if p == .active { Task { await svc.sync() } }
-            if p == .background { Self.scheduleRefresh() }
+                .task { await AlarmService.shared.firstLaunch() }
         }
     }
 }
 
-private let orange = Color(red: 1.0, green: 0.48, blue: 0.10)
-private let bg = Color(red: 0.035, green: 0.04, blue: 0.06)
-private let card = Color(red: 0.07, green: 0.08, blue: 0.11)
+let agonURL = URL(string: "https://joyful-cranachan-20ca18.netlify.app/")!
 
-struct ContentView: View {
-    @EnvironmentObject var svc: AlarmService
+struct AgonWebView: UIViewRepresentable {
+    func makeCoordinator() -> Bridge { Bridge() }
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Agōn Alarms").font(.system(size: 30, weight: .bold))
-                Text("Tap “Add to Clock” in Agōn and your routine shows up here as real alarms — they ring on silent and with the app closed.")
-                    .font(.subheadline).foregroundStyle(.secondary)
+    func makeUIView(context: Context) -> WKWebView {
+        let cfg = WKWebViewConfiguration()
+        cfg.allowsInlineMediaPlayback = true
+        cfg.mediaTypesRequiringUserActionForPlayback = []
+        cfg.websiteDataStore = .default()
+        let ucc = cfg.userContentController
+        ucc.add(context.coordinator, name: "agonAlarms")
+        // tell the web app it's running inside the iPhone app with real alarms
+        ucc.addUserScript(WKUserScript(source: "window.AgonNative = { alarms: true, version: 1 };",
+                                       injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
-                if !svc.status.isEmpty {
-                    Text(svc.status).font(.callout.weight(.semibold)).foregroundStyle(orange)
-                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-                }
+        let web = WKWebView(frame: .zero, configuration: cfg)
+        web.isOpaque = false
+        web.backgroundColor = UIColor(red: 0.035, green: 0.04, blue: 0.06, alpha: 1)
+        web.scrollView.backgroundColor = web.backgroundColor
+        web.scrollView.contentInsetAdjustmentBehavior = .never   // the page handles the notch itself
+        web.allowsBackForwardNavigationGestures = false
+        web.navigationDelegate = context.coordinator
+        web.uiDelegate = context.coordinator
+        context.coordinator.web = web
+        web.load(URLRequest(url: agonURL))
+        return web
+    }
 
-                HStack(spacing: 10) {
-                    Image(systemName: svc.syncCode == nil ? "link.badge.plus" : "arrow.triangle.2.circlepath")
-                        .foregroundStyle(svc.syncCode == nil ? Color.secondary : orange)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(svc.syncCode == nil ? "Not connected to Agōn" : "Auto-updates from your routine").font(.subheadline.weight(.semibold))
-                        Text(svc.syncCode == nil ? "In Agōn: Profile → Connect Agōn Alarms."
-                             : (svc.lastSync.map { "Last checked \($0.formatted(.relative(presentation: .named)))" } ?? "Checking…"))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if svc.syncCode != nil {
-                        Button("Update now") { Task { await svc.sync(force: true) } }.font(.caption.weight(.semibold)).tint(orange)
-                    }
-                }
-                .padding(14).background(card, in: RoundedRectangle(cornerRadius: 14))
+    func updateUIView(_ web: WKWebView, context: Context) {}
 
-                Toggle(isOn: $svc.useVoice) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Coach yells it").font(.subheadline.weight(.semibold))
-                        Text("Each alarm says what's next, in your coach's voice.").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                .tint(orange).padding(14).background(card, in: RoundedRectangle(cornerRadius: 14))
-                .onChange(of: svc.useVoice) { _, _ in Task { await svc.sync(force: true) } }
+    final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+        weak var web: WKWebView?
 
-                if !svc.allowed {
-                    Button { Task { await svc.authorize() } } label: {
-                        Label("Allow alarms", systemImage: "alarm.fill").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent).tint(orange).controlSize(.large)
-                }
-
-                Text("UPCOMING").font(.caption.monospaced().weight(.semibold)).foregroundStyle(.secondary).padding(.top, 6)
-                if svc.items.isEmpty {
-                    Text("No alarms yet.").foregroundStyle(.secondary)
-                        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(card, in: RoundedRectangle(cornerRadius: 14))
-                } else {
-                    ForEach(svc.items) { it in
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(it.date, format: .dateTime.hour().minute()).font(.title3.monospacedDigit().weight(.bold))
-                                Text(it.date, format: .dateTime.weekday(.wide).day().month()).font(.caption).foregroundStyle(.secondary)
-                            }
-                            Text(it.label).font(.subheadline).lineLimit(2)
-                            if it.sound != nil { Image(systemName: "waveform").foregroundStyle(orange) }
-                            Spacer()
-                        }
-                        .padding(14).background(card, in: RoundedRectangle(cornerRadius: 14))
-                    }
-                }
-
-                HStack(spacing: 10) {
-                    Button { Task { await svc.test() } } label: {
-                        Label("Test in 1 min", systemImage: "bell.badge").frame(maxWidth: .infinity)
-                    }.buttonStyle(.bordered).tint(orange)
-                    Button(role: .destructive) { svc.clearAll() } label: {
-                        Label("Clear all", systemImage: "trash").frame(maxWidth: .infinity)
-                    }.buttonStyle(.bordered).disabled(svc.items.isEmpty)
-                }
-                .controlSize(.large).padding(.top, 6)
-                if svc.syncCode != nil {
-                    Button("Disconnect from Agōn", role: .destructive) { svc.unlink() }.font(.footnote).frame(maxWidth: .infinity)
-                }
+        /// From the page: { type: "set", rows: [[ms, label], …] }, { type: "allow" } or { type: "test" }.
+        func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
+            let rows = body["rows"] as? [[Any]]
+            Task { @MainActor in
+                let svc = AlarmService.shared
+                if type == "set", let rows { await svc.apply(rows: rows) }
+                if type == "allow" { await svc.authorize() }
+                if type == "test" { await svc.test() }
+                self.report()
             }
-            .padding(20)
         }
-        .background(bg.ignoresSafeArea())
+
+        /// Send alarm status back to the page (shown in Profile).
+        @MainActor func report() {
+            let svc = AlarmService.shared
+            let info: [String: Any] = [
+                "allowed": svc.allowed, "count": svc.items.count,
+                "voiced": svc.items.filter { $0.sound != nil }.count,
+                "next": svc.items.first.map { $0.date.timeIntervalSince1970 * 1000 } ?? 0,
+                "status": svc.status,
+            ]
+            guard let data = try? JSONSerialization.data(withJSONObject: info), let json = String(data: data, encoding: .utf8) else { return }
+            web?.evaluateJavaScript("window.AgonNative && window.AgonNative.onStatus && window.AgonNative.onStatus(\(json))")
+        }
+
+        func webView(_ web: WKWebView, didFinish nav: WKNavigation!) { Task { @MainActor in self.report() } }
+
+        // links to other sites open in Safari; the sign-in pages stay inside
+        func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+            guard let url = action.request.url else { return decisionHandler(.allow) }
+            let s = url.scheme ?? ""
+            if !["http", "https", "about", "blob", "data"].contains(s) { UIApplication.shared.open(url); return decisionHandler(.cancel) }
+            let host = url.host ?? ""
+            let ours = host == agonURL.host || host.contains("clerk") || host.contains("netlify")
+            if action.navigationType == .linkActivated && !ours { UIApplication.shared.open(url); return decisionHandler(.cancel) }
+            decisionHandler(.allow)
+        }
+
+        // target=_blank / window.open
+        func webView(_ web: WKWebView, createWebViewWith cfg: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            if let url = action.request.url { UIApplication.shared.open(url) }
+            return nil
+        }
+
+        // alert / confirm from the page
+        func webView(_ web: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor () -> Void) {
+            let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
+            Self.top()?.present(a, animated: true)
+        }
+        func webView(_ web: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor (Bool) -> Void) {
+            let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(false) })
+            a.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
+            Self.top()?.present(a, animated: true)
+        }
+        @MainActor static func top() -> UIViewController? {
+            UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
+        }
     }
 }

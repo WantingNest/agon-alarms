@@ -20,14 +20,16 @@ targets:
     info:
       path: AgonAlarms/Info.plist
       properties:
-        CFBundleDisplayName: "Agōn Alarms"
+        CFBundleDisplayName: "Agōn"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        NSAlarmKitUsageDescription: "Agōn sets alarms one minute before each part of your routine, so your coach can wake you even on silent."
-        UIBackgroundModes: [fetch]
-        BGTaskSchedulerPermittedIdentifiers: [com.agon.alarms.refresh]
+        NSAlarmKitUsageDescription: "Your coach sets an alarm a minute before everything in your routine, so it rings even on silent."
+        NSMicrophoneUsageDescription: "Agōn uses the microphone only when you talk to your coach."
+        NSCameraUsageDescription: "Agōn uses the camera only when you choose to scan or take a photo."
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIViewControllerBasedStatusBarAppearance: false
         CFBundleURLTypes:
           - CFBundleURLName: com.agon.alarms
             CFBundleURLSchemes: [agonalarm]

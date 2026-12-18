@@ -129,6 +129,37 @@ final class AlarmService: ObservableObject {
     //   agonalarm://set?keep=1&a=...                                       (adds to them)
     //   agonalarm://clear
 
+    // MARK: inside the Agōn app — the page sends its schedule straight here
+
+    /// First launch: ask for alarm permission straight away (Apple's "Allow" pop-up).
+    func firstLaunch() async {
+        if !UserDefaults.standard.bool(forKey: "agon.asked") {
+            UserDefaults.standard.set(true, forKey: "agon.asked")
+            await authorize()
+        } else {
+            allowed = manager.authorizationState == .authorized
+        }
+    }
+
+    /// rows: [[1, "v:<voice>"], [2, "s:<phrase>"], [epochMs, label], …]
+    func apply(rows: [[Any]]) async {
+        let sig = rows.map { $0.map { "\($0)" }.joined(separator: "|") }.joined(separator: "\n") + "|\(useVoice)"
+        if sig == UserDefaults.standard.string(forKey: "agon.sig"), !items.isEmpty || rows.count <= 2 { return }
+        var list: [(Date, String)] = []
+        for row in rows where row.count >= 2 {
+            guard let ms = (row[0] as? NSNumber)?.doubleValue else { continue }
+            let label = row[1] as? String ?? "Agōn"
+            if ms < 1000 {
+                if label.hasPrefix("v:") { voice = String(label.dropFirst(2)) }
+                if label.hasPrefix("s:") { phrase = String(label.dropFirst(2)) }
+                continue
+            }
+            list.append((Date(timeIntervalSince1970: ms / 1000), label))
+        }
+        await set(list, replace: true)
+        if allowed { UserDefaults.standard.set(sig, forKey: "agon.sig") }
+    }
+
     // MARK: auto-update — Agōn uploads your next week; this pulls it and resets the alarms when it changed
 
     func link(_ code: String) async {
