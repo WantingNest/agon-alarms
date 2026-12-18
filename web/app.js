@@ -3240,7 +3240,7 @@ function bindSpecific() {
 function buildFromPlan(plan) {
   const ids = [];
   const days = Object.entries(plan.days);
-  const tips = plan.tips.length ? ` Keep progressing: ${plan.tips.map(t => t.split(/[.:]/)[0]).join('; ')}.` : '';
+  const tips = plan.tips.length ? ` Keep progressing: ${plan.tips.map(t => t.split(/:\s|\.\s|\.$/)[0].trim()).join('; ')}.` : '';
   for (const [d, list] of days) {
     const raw = { session_title: `${plan.title || 'My plan'}${d === 'all' ? '' : ` · Day ${d}`}`, exercises: list.map(e => ({ ...e })) };
     const w = normalizeWorkout(raw);

@@ -57,6 +57,13 @@ const smooth = p => 0.5 - 0.5 * Math.cos(p * 2 * PI); // 0 → 1 → 0 over a re
 /** Movement pattern for an exercise name (adds lunges to the shared mapping). */
 export function poseForExercise(name, timed) {
   const n = String(name).toLowerCase();
+  // explosive jumps and Olympic lifts first, so "broad jump" isn't read as running or "clean" as a deadlift
+  if (/broad jump|box jump|jump squat|squat jump|tuck jump|vertical jump|long jump|bound/.test(n)) return 'broadjump';
+  if (/snatch|clean|jerk|thruster|push press/.test(n)) return 'olift';
+  if (/clap push|plyo push|explosive push/.test(n)) return 'hpress';
+  if (/wrist|pronation|supination|rising twist|forearm roll|cupping/.test(n)) return 'curl';
+  if (/towel|plate pinch|grip hold|dumbbell hold|static hold|crush/.test(n)) return 'carry';
+  if (/planche|plank lean/.test(n)) return 'hold';
   if (/crunch|sit-?up|dead bug/.test(n)) return 'crunch';
   if (/chest press|bench press|floor press/.test(n)) return 'hpress';
   if (/jumping jack|star jump/.test(n)) return 'jack';
@@ -157,12 +164,12 @@ const POSE_YAW = {
   victory: 0, idle: 0.35,
   jack: 0.15, march: -0.55, carry: -0.55, lraise: 0.1, fraise: -0.9, pullapart: 0.15, triext: -0.9, calf: -1.1,
   squathold: -0.7, lungehold: -1.05, hang: PI - 0.45, kneeraise: -1.1, dip: -1.1, climber: -1.25, bridge: -1.3,
-  superman: -1.3, allfours: -1.57, burpee: -1.1,
+  superman: -1.3, allfours: -1.57, burpee: -1.1, broadjump: -1.1, olift: -0.9,
 };
 
 const HORIZONTAL = new Set(['hpress', 'hold', 'crunch', 'climber', 'bridge', 'superman', 'allfours']);
 /** Poses that hold a bar or dumbbells (closed hands). */
-const GRIP = new Set(['row', 'curl', 'vpress', 'vpull', 'hinge', 'carry', 'lraise', 'fraise', 'triext', 'hang', 'kneeraise', 'pullapart']);
+const GRIP = new Set(['olift', 'row', 'curl', 'vpress', 'vpull', 'hinge', 'carry', 'lraise', 'fraise', 'triext', 'hang', 'kneeraise', 'pullapart']);
 let FINGER_AXIS = null, FINGER_SIGN = -1, AXIS_Z = null, qClav = null; // set once THREE is loaded
 
 /* ---------- body proportions ---------- */
@@ -3032,6 +3039,28 @@ function computePose(name, p, t, F, rep = 0) {
       if (i === 3) J.root[1] += Math.sin(f * PI) * 0.12;
       break;
     }
+    case 'broadjump': { // load the hips with arms swung back → explode up and forward, arms reach → soft landing
+      const P = (n, q) => computePose(n, q, t, F, rep);
+      const load = P('squat', 0.55); load.shL = [0.55, 0, 0.12]; load.shR = [0.55, 0, -0.12]; load.elL = [-0.15, 0, 0]; load.elR = [-0.15, 0, 0];
+      const fly = P('ready', 0); fly.shL = [-2.4, 0, 0.15]; fly.shR = [-2.4, 0, -0.15]; fly.elL = [-0.1, 0, 0]; fly.elR = [-0.1, 0, 0];
+      fly.hipL = [0.15, 0, 0.05]; fly.hipR = [0.15, 0, -0.05]; fly.anL = [0.35, 0, 0]; fly.anR = [0.35, 0, 0];
+      const land = P('squat', 0.4); land.shL = [-1.1, 0, 0.15]; land.shR = [-1.1, 0, -0.15];
+      const seq = [P('ready', 0), load, fly, land, P('ready', 0)], w = [0.3, 0.18, 0.22, 0.3];
+      let x = p, i = 0; while (i < 3 && x > w[i]) { x -= w[i]; i++; }
+      const f = 0.5 - 0.5 * Math.cos(Math.min(1, x / w[i]) * PI);
+      Object.assign(J, blendPose(seq[i], seq[i + 1], f));
+      if (i === 1) J.root[1] += f * 0.16; else if (i === 2) J.root[1] += (1 - f) * 0.16;   // airborne
+      break;
+    }
+    case 'olift': { // snatch / clean & jerk: hinge → triple extension → catch → weight locked out overhead
+      const P = (n, q) => computePose(n, q, t, F, rep);
+      const seq = [P('hinge', 0.5), P('ready', 0), P('squat', 0.25), P('vpress', 0.5), P('hinge', 0.5)], w = [0.2, 0.15, 0.25, 0.4];   // q 0.5 = the bottom / top of each move
+      seq[1].anL = [0.3, 0, 0]; seq[1].anR = [0.3, 0, 0];   // up on the toes at full extension
+      let x = p, i = 0; while (i < 3 && x > w[i]) { x -= w[i]; i++; }
+      const f = 0.5 - 0.5 * Math.cos(Math.min(1, x / w[i]) * PI);
+      Object.assign(J, blendPose(seq[i], seq[i + 1], f));
+      break;
+    }
     default: relaxed();
   }
   return J;
@@ -3065,7 +3094,7 @@ function resize() {
 
 
 /** Quick, rhythmic moves keep their own pace (seconds per rep). */
-const FAST_CYCLE = { cardio: 0.62, jack: 1.1, march: 1.2, carry: 1.2, climber: 0.75, burpee: 3.2 };
+const FAST_CYCLE = { cardio: 0.62, jack: 1.1, march: 1.2, carry: 1.2, climber: 0.75, burpee: 3.2, broadjump: 1.8, olift: 2.6 };
 function currentPhase(now) {
   const t = (state.paused ? state.pausedAt : now) - state.start;
   const cyc = FAST_CYCLE[state.pose] || state.cycle;
@@ -3349,7 +3378,7 @@ function setupCallouts(o) {
 
 const SVG_POSE = { lunge: 'squat', jack: 'cardio', march: 'cardio', carry: 'idle', lraise: 'vpress', fraise: 'vpress', pullapart: 'row',
   triext: 'vpress', calf: 'squat', squathold: 'squat', lungehold: 'squat', hang: 'vpull', kneeraise: 'vpull', dip: 'hpress', climber: 'cardio',
-  bridge: 'hinge', superman: 'hold', allfours: 'hold', burpee: 'cardio' };
+  bridge: 'hinge', superman: 'hold', allfours: 'hold', burpee: 'cardio', broadjump: 'squat', olift: 'hinge' };
 
 function renderFallback() {
   const el = state.el;
