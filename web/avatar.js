@@ -2751,9 +2751,11 @@ function computePose(name, p, t, F, rep = 0) {
       break;
     }
     case 'victory': {
-      J.shL = [-0.1, 0, 1.8 + br * 0.03]; J.shR = [-0.1, 0, -1.8 - br * 0.03];
-      J.elL = [-0.15, 0, 0]; J.elR = [-0.15, 0, 0];
-      plantLegs(J, 0.03, 0.06, 0.12);
+      // power stance: arms out and down with fists clenched, chest proud. Keeping the arms below shoulder
+      // height stops the shoulders creasing (raised arms folded the 3D model's shoulder skin)
+      J.shL = [-0.12, 0, 0.62 + br * 0.03]; J.shR = [-0.12, 0, -0.62 - br * 0.03];
+      J.elL = [-0.75, 0, 0]; J.elR = [-0.75, 0, 0];
+      plantLegs(J, 0.03, 0.06, 0.2);
       J.chest = [-0.12, 0, 0];
       J.neck = [-0.15, 0, 0];
       J.root[1] += Math.abs(Math.sin(t * 2.2)) * 0.015;
