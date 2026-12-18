@@ -106,10 +106,10 @@ struct ContentView: View {
                         Label("Clear all", systemImage: "trash").frame(maxWidth: .infinity)
                     }.buttonStyle(.bordered).disabled(svc.items.isEmpty)
                 }
+                .controlSize(.large).padding(.top, 6)
                 if svc.syncCode != nil {
                     Button("Disconnect from Agōn", role: .destructive) { svc.unlink() }.font(.footnote).frame(maxWidth: .infinity)
                 }
-                .controlSize(.large).padding(.top, 6)
             }
             .padding(20)
         }
