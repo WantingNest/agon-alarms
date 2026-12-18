@@ -1,8 +1,26 @@
 import SwiftUI
+import BackgroundTasks
 
 @main
 struct AgonAlarmsApp: App {
     @StateObject private var svc = AlarmService.shared
+    @Environment(\.scenePhase) private var phase
+    static let refreshID = "com.agon.alarms.refresh"
+
+    init() {
+        // iOS wakes the app now and then in the background; each time, pull the latest routine
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshID, using: nil) { task in
+            Self.scheduleRefresh()
+            let work = Task { @MainActor in _ = await AlarmService.shared.sync(); task.setTaskCompleted(success: true) }
+            task.expirationHandler = { work.cancel() }
+        }
+    }
+
+    static func scheduleRefresh() {
+        let r = BGAppRefreshTaskRequest(identifier: refreshID)
+        r.earliestBeginDate = Date(timeIntervalSinceNow: 30 * 60)
+        try? BGTaskScheduler.shared.submit(r)
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -10,6 +28,10 @@ struct AgonAlarmsApp: App {
                 .environmentObject(svc)
                 .preferredColorScheme(.dark)
                 .onOpenURL { url in Task { await svc.handle(url) } }
+        }
+        .onChange(of: phase) { _, p in
+            if p == .active { Task { await svc.sync() } }
+            if p == .background { Self.scheduleRefresh() }
         }
     }
 }
@@ -33,6 +55,22 @@ struct ContentView: View {
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
                 }
+
+                HStack(spacing: 10) {
+                    Image(systemName: svc.syncCode == nil ? "link.badge.plus" : "arrow.triangle.2.circlepath")
+                        .foregroundStyle(svc.syncCode == nil ? Color.secondary : orange)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(svc.syncCode == nil ? "Not connected to Agōn" : "Auto-updates from your routine").font(.subheadline.weight(.semibold))
+                        Text(svc.syncCode == nil ? "In Agōn: Profile → Connect Agōn Alarms."
+                             : (svc.lastSync.map { "Last checked \($0.formatted(.relative(presentation: .named)))" } ?? "Checking…"))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if svc.syncCode != nil {
+                        Button("Update now") { Task { await svc.sync(force: true) } }.font(.caption.weight(.semibold)).tint(orange)
+                    }
+                }
+                .padding(14).background(card, in: RoundedRectangle(cornerRadius: 14))
 
                 if !svc.allowed {
                     Button { Task { await svc.authorize() } } label: {
@@ -67,6 +105,9 @@ struct ContentView: View {
                     Button(role: .destructive) { svc.clearAll() } label: {
                         Label("Clear all", systemImage: "trash").frame(maxWidth: .infinity)
                     }.buttonStyle(.bordered).disabled(svc.items.isEmpty)
+                }
+                if svc.syncCode != nil {
+                    Button("Disconnect from Agōn", role: .destructive) { svc.unlink() }.font(.footnote).frame(maxWidth: .infinity)
                 }
                 .controlSize(.large).padding(.top, 6)
             }

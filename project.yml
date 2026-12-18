@@ -26,6 +26,8 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSAlarmKitUsageDescription: "Agōn sets alarms one minute before each part of your routine, so your coach can wake you even on silent."
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.agon.alarms.refresh]
         CFBundleURLTypes:
           - CFBundleURLName: com.agon.alarms
             CFBundleURLSchemes: [agonalarm]

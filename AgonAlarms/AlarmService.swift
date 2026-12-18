@@ -20,6 +20,10 @@ final class AlarmService: ObservableObject {
     @Published var allowed = false
 
     private let key = "agon.items"
+    static let server = "https://agon-board.willverwey.workers.dev"
+    @Published var syncCode: String? = UserDefaults.standard.string(forKey: "agon.sync.code")
+    @Published var lastSync: Date? = UserDefaults.standard.object(forKey: "agon.sync.at") as? Date
+    private var lastUpdated: Double { get { UserDefaults.standard.double(forKey: "agon.sync.updated") } set { UserDefaults.standard.set(newValue, forKey: "agon.sync.updated") } }
     private let manager = AlarmManager.shared
 
     init() {
@@ -104,10 +108,63 @@ final class AlarmService: ObservableObject {
     //   agonalarm://set?keep=1&a=...                                       (adds to them)
     //   agonalarm://clear
 
+    // MARK: auto-update — Agōn uploads your next week; this pulls it and resets the alarms when it changed
+
+    func link(_ code: String) async {
+        syncCode = code
+        UserDefaults.standard.set(code, forKey: "agon.sync.code")
+        lastUpdated = 0
+        await sync(force: true)
+    }
+
+    func unlink() {
+        syncCode = nil
+        UserDefaults.standard.removeObject(forKey: "agon.sync.code")
+        status = "Auto-update is off."
+    }
+
+    /// Returns true when it ran (even if nothing changed).
+    @discardableResult
+    func sync(force: Bool = false) async -> Bool {
+        guard let code = syncCode,
+              let url = URL(string: "\(Self.server)/sched?code=\(code.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? code)") else { return false }
+        struct Payload: Decodable { let items: [[Item2]]; let updated: Double }
+        enum Item2: Decodable {
+            case n(Double), s(String)
+            init(from d: Decoder) throws {
+                let c = try d.singleValueContainer()
+                if let v = try? c.decode(Double.self) { self = .n(v) } else { self = .s(try c.decode(String.self)) }
+            }
+        }
+        do {
+            var req = URLRequest(url: url); req.cachePolicy = .reloadIgnoringLocalCacheData; req.timeoutInterval = 20
+            let (data, _) = try await URLSession.shared.data(for: req)
+            let p = try JSONDecoder().decode(Payload.self, from: data)
+            lastSync = Date(); UserDefaults.standard.set(lastSync, forKey: "agon.sync.at")
+            if !force && p.updated == lastUpdated && !items.isEmpty { return true }
+            var list: [(Date, String)] = []
+            for row in p.items {
+                guard row.count >= 2, case .n(let ms) = row[0] else { continue }
+                var label = "Agōn"; if case .s(let l) = row[1] { label = l }
+                list.append((Date(timeIntervalSince1970: ms / 1000), label))
+            }
+            await set(list, replace: true)
+            lastUpdated = p.updated
+            if list.isEmpty { status = "Connected. Nothing coming up in your routine yet." }
+            return true
+        } catch {
+            status = "Couldn't reach Agōn to update: \(error.localizedDescription)"
+            return false
+        }
+    }
+
     func handle(_ url: URL) async {
         guard url.scheme == "agonalarm" else { return }
         if url.host == "clear" { clearAll(); status = "Cleared all Agōn alarms."; return }
         let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        if url.host == "link", let code = q.first(where: { $0.name == "code" })?.value, code.count >= 20 {
+            await link(code); return
+        }
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = .current
