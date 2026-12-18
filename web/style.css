@@ -1628,3 +1628,10 @@ body { padding-top: 0; }
 .msg-act { margin-top: 8px; }
 .msg-act .btn { width: 100%; }
 .msg-done { margin-top: 6px; font-size: .8rem; color: var(--accent); }
+
+/* Bottom edge belongs to iPhone: a swipe up from it opens Control Center / goes home instead of scrolling Agōn.
+   The tab bar never scrolls, and a thin strip under it can't start a page scroll. */
+.dock, .dock * { touch-action: manipulation; }
+.dock { overscroll-behavior: none; }
+.edge-guard { position: fixed; left: 0; right: 0; bottom: 0; height: calc(14px + var(--safe-b)); z-index: 30; touch-action: none; background: transparent; }
+@media not all and (display-mode: standalone) { .edge-guard { display: none; } }
