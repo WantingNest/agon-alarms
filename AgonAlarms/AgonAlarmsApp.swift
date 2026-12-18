@@ -15,7 +15,7 @@ struct AgonApp: App {
     }
 }
 
-let agonURL = URL(string: "https://agon.pages.dev/")!
+let agonURL = URL(string: "https://wantingnest.github.io/agon-alarms/")!
 
 struct AgonWebView: UIViewRepresentable {
     func makeCoordinator() -> Bridge { Bridge() }
@@ -83,7 +83,7 @@ struct AgonWebView: UIViewRepresentable {
             let s = url.scheme ?? ""
             if !["http", "https", "about", "blob", "data"].contains(s) { UIApplication.shared.open(url); return decisionHandler(.cancel) }
             let host = url.host ?? ""
-            let ours = host == agonURL.host || host.contains("clerk") || host.contains("netlify")
+            let ours = host == agonURL.host || host.contains("clerk") || host.contains("github.io")
             if action.navigationType == .linkActivated && !ours { UIApplication.shared.open(url); return decisionHandler(.cancel) }
             decisionHandler(.allow)
         }
