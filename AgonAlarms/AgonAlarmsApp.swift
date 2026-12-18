@@ -15,7 +15,7 @@ struct AgonApp: App {
     }
 }
 
-let agonURL = URL(string: "https://joyful-cranachan-20ca18.netlify.app/")!
+let agonURL = URL(string: "https://agon.pages.dev/")!
 
 struct AgonWebView: UIViewRepresentable {
     func makeCoordinator() -> Bridge { Bridge() }

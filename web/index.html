@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090A0F">
+  <meta name="description" content="Offline AI workout coach and biomechanical RPG fitness tracker. Evolving anatomical avatar, training calendar, hands-free timers.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Agōn">
+  <title>Agōn — Offline AI Workout Coach</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icons/icon-192.png?v=2">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/agon-icon-180.png">
+  <link rel="apple-touch-icon-precomposed" sizes="180x180" href="icons/agon-icon-180.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+
+<!-- ICON SPRITE: two-tone line icons (i-*) and UI glyphs (g-*) -->
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <!-- Two-tone icons: strokes follow the text colour, shapes get a soft lime tint (--tint),
+       details use the lime accent (--ac). 24px grid. -->
+  <symbol id="i-logo" viewBox="0 0 24 24">
+    <defs><linearGradient id="logo-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB070"/><stop offset="1" stop-color="#E85D04"/></linearGradient></defs>
+    <rect x=".5" y=".5" width="23" height="23" rx="6.5" fill="#0D111A" stroke="#FF7A1A" stroke-opacity=".35"/>
+    <path d="M16.95 7.05A7 7 0 1 1 9.6 5.42" fill="none" stroke="url(#logo-g)" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="12" cy="12" r="3.3" fill="none" stroke="#FF7A1A" stroke-opacity=".45" stroke-width="1.3"/>
+    <circle cx="12" cy="12" r="1.35" fill="#FF5722"/>
+  </symbol>
+  <symbol id="i-dumbbell" viewBox="0 0 24 24"><path d="M8 12h8M5 9.5H3.5v5H5M19 9.5h1.5v5H19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="4.8" y="6.3" width="3.4" height="11.4" rx="1.3" fill="var(--hl)"/><rect x="15.8" y="6.3" width="3.4" height="11.4" rx="1.3" fill="var(--hl)"/></symbol>
+  <symbol id="i-kettlebell" viewBox="0 0 24 24"><path d="M8.8 10.2V8a3.2 3.2 0 0 1 6.4 0v2.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="15" r="5.7" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 15.5h6" stroke="var(--ac)" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 9.5h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="13.2" y="12.2" width="4.6" height="4.6" rx="1.2" fill="var(--ac)"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="9.8" y="13.8" width="4.4" height="6.7" rx="1.2" fill="var(--ac)"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 2.5h4M12 2.5V6M18.3 6.7l1.4-1.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 13.5v-5a5 5 0 0 1 4.8 3.6z" fill="var(--ac)"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><defs><clipPath id="user-clip"><circle cx="12" cy="12" r="9.2"/></clipPath></defs><circle cx="12" cy="12" r="9.2" fill="var(--hl)"/><g clip-path="url(#user-clip)" fill="#0D111A"><circle cx="12" cy="9.8" r="3.5"/><path d="M4.4 21.8c.6-4.5 3.7-7 7.6-7s7 2.5 7.6 7z"/></g><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-hanger" viewBox="0 0 24 24"><path d="M12 8.2V7.4a2.4 2.4 0 1 1 2.4-2.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 8.6 3.2 15.4a1.6 1.6 0 0 0 1 2.9h15.6a1.6 1.6 0 0 0 1-2.9z" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M19.2 3.2l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" fill="var(--hl)"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="6.5" r="2.6" fill="var(--hl)" stroke="currentColor" stroke-width="2"/><circle cx="15.5" cy="12" r="2.6" fill="var(--hl)" stroke="currentColor" stroke-width="2"/><circle cx="7.5" cy="17.5" r="2.6" fill="var(--hl)" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M15.5 4.5l4 4L9 19H5v-4z" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.8 15.8 8.2 18.2H5.8z" fill="var(--ac)"/></symbol>
+  <symbol id="i-ai" viewBox="0 0 24 24"><path d="M10 3.5l1.6 4.4a2 2 0 0 0 1.2 1.2l4.4 1.6-4.4 1.6a2 2 0 0 0-1.2 1.2L10 17.9l-1.6-4.4a2 2 0 0 0-1.2-1.2l-4.4-1.6 4.4-1.6a2 2 0 0 0 1.2-1.2z" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 14.2l1 2.3 2.3 1-2.3 1-1 2.3-1-2.3-2.3-1 2.3-1z" fill="var(--hl)"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2.5 5 13.5h6.5l-1 8 8.5-11h-6.5z" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.5 2.5l-1 8H19" fill="none" stroke="var(--ac)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3l4.5-4v13L7 14.5H4z" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 9a4 4 0 0 1 0 6" fill="none" stroke="var(--hl)" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3l4.5-4v13L7 14.5H4z" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="m15.5 9.5 5 5m0-5-5 5" stroke="#ff5d5d" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4" fill="var(--hl)" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4" fill="none" stroke="var(--hl)" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10z" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 3.2l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z" fill="var(--hl)"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7.5 6h-3v1a3 3 0 0 0 3 3M16.5 6h3v1a3 3 0 0 1-3 3M12 13.5v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0z" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="8" y="17.5" width="8" height="3.5" rx="1.2" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 5.6l.85 1.7 1.85.25-1.35 1.3.35 1.85-1.7-.9-1.7.9.35-1.85-1.35-1.3 1.85-.25z" fill="var(--ac)"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M4 14.5h4.5l1.5 2h4l1.5-2H20v3.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18z" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 3.5v9M8 8.5l4 4 4-4" fill="none" stroke="var(--hl)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="var(--hl)"/><path d="m8 12.3 2.7 2.7 5.5-5.5" fill="none" stroke="var(--ac-ink,#0b0d10)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-fire" viewBox="0 0 24 24"><path d="M12 3c.5 3.5 5.5 5.5 5.5 10.5a5.5 5.5 0 0 1-11 0c0-3 2-4.5 2.8-6.5.8 1.8 1.8 2.7 2.7 2.7C12 7.5 11.5 5.5 12 3z" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 12.5c.9 1.8 2.6 2.7 2.6 4.5a2.6 2.6 0 0 1-5.2 0c0-1.5 1.1-2.2 1.6-3.4.3.7.6 1 1 1z" fill="var(--ac)"/></symbol>
+  <symbol id="v-coach" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.5a5.5 5.5 0 0 0 10.6 2H20a1.5 1.5 0 0 0 1.5-1.5V8.5A1.5 1.5 0 0 0 20 7h-9.5a5.5 5.5 0 0 0-7 3.5z"/><circle cx="9" cy="10.5" r="1.6"/><path d="M14 7V4.5h3"/></symbol>
+<symbol id="v-mentor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-8 5-13.5 14-14-.5 9-6 14-14 14z"/><path d="M5 19c3-4 6-6.5 9.5-8.5"/></symbol>
+<symbol id="v-sergeant" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9.5 12 5l7 4.5"/><path d="M5 14 12 9.5 19 14"/><path d="M5 18.5 12 14l7 4.5"/></symbol>
+<symbol id="v-hype" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 2.5 5.5 13.5h6l-1 8 8-11h-6z"/></symbol>
+<symbol id="v-cheer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10v4h3l9 4.5v-13l-9 4.5z"/><path d="M6.5 14 8 19.5h2.5"/><path d="M19 9.5c1 .7 1.5 1.6 1.5 2.5s-.5 1.8-1.5 2.5"/></symbol>
+<symbol id="v-zen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19.5c-2.5-2-3.5-4.5-3.5-7S9.5 7 12 5c2.5 2 3.5 5 3.5 7.5s-1 5-3.5 7z"/><path d="M8.6 15.5C6 15.3 4 14 3 12c2.2-.8 4.3-.6 5.9.3"/><path d="M15.4 15.5c2.6-.2 4.6-1.5 5.6-3.5-2.2-.8-4.3-.6-5.9.3"/><path d="M5 19.5h14"/></symbol>
+<symbol id="v-pro" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="15" r="5"/><path d="m12 12.6.9 1.6 1.8.3-1.3 1.2.3 1.8-1.7-.9-1.7.9.3-1.8-1.3-1.2 1.8-.3z"/><path d="M8.5 10.8 6 3.5h4l2 4.5 2-4.5h4l-2.5 7.3"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 12.5h4.5l1.5-2.5 2.5 5 1.5-2.5H21" fill="none" stroke="var(--ac)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="4.5" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2" fill="var(--ac)"/></symbol>
+  <symbol id="i-body" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="var(--tint)"/><circle cx="12" cy="6" r="2.3" fill="var(--ac)"/><path d="M12 10v4.5m0 0-3 5m3-5 3 5M6.5 9.5l5.5 2 5.5-2" fill="none" stroke="var(--fig, currentColor)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.6l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="var(--hl)" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="i-push" viewBox="0 0 24 24"><rect x="3" y="15" width="18" height="5" rx="1.5" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 12V3.5M8 7.5l4-4 4 4" fill="none" stroke="var(--hl)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pull" viewBox="0 0 24 24"><rect x="3" y="3.5" width="18" height="4" rx="1.5" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 10.5V20M8 16l4 4 4-4" fill="none" stroke="var(--hl)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8-7.5 9.5-4.3-1.5-7.5-4.9-7.5-9.5V6z" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="m8.6 12 2.4 2.4 4.4-4.6" fill="none" stroke="var(--ac)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8" fill="var(--tint)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 5.5v13c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8v-13M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <!-- UI glyphs (single colour, follow text colour) -->
+  <symbol id="g-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.2-6.5a1 1 0 0 0 0-1.7L9.5 4.6A1 1 0 0 0 8 5.5z" fill="currentColor"/></symbol>
+  <symbol id="g-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4.5" height="14" rx="1.5" fill="currentColor"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.5" fill="currentColor"/></symbol>
+  <symbol id="g-prev" viewBox="0 0 24 24"><path d="M5 5h2.6v14H5zm15 .8v12.4a1 1 0 0 1-1.6.8L10 13a1.2 1.2 0 0 1 0-2l8.4-6a1 1 0 0 1 1.6.8z" fill="currentColor"/></symbol>
+  <symbol id="g-next" viewBox="0 0 24 24"><path d="M16.4 5H19v14h-2.6zM4 5.8v12.4a1 1 0 0 0 1.6.8L14 13a1.2 1.2 0 0 0 0-2L5.6 5A1 1 0 0 0 4 5.8z" fill="currentColor"/></symbol>
+  <symbol id="g-plus" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="g-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="g-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="g-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="g-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="g-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M5 15V7a2 2 0 0 1 2-2h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="g-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M10 7V4.5h4V7m-7 0 1 12.5h8L17 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="g-minus" viewBox="0 0 24 24"><path d="M5 12h14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="g-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="l-star" viewBox="0 0 24 24"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+  <symbol id="l-flag" viewBox="0 0 24 24"><path d="M5.5 21V4m0 1h11l-2 4 2 4h-11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="l-life" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 9.5h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m9 15 2 2 4-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="g-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+</svg>
+
+<div id="app-shell">
+<header class="topbar">
+  <div class="brand"><svg class="ic ic-logo"><use href="#i-logo"/></svg><span>Agōn</span></div>
+  <button class="studio-btn" id="studio-btn" aria-label="Locker"><svg class="ic"><use href="#i-hanger"/></svg></button>
+  <div class="hdr-mini">
+    <button class="hm-btn" id="hdr-focus" aria-label="Today's focus"><small><i class="hm-ic">⚡</i> Focus</small><b id="hdr-focus-v">Focus</b></button>
+    <button class="hm-btn" id="hdr-fuel" aria-label="Fuel today"><small><i class="hm-ic">🍽</i> Nutrients</small><b id="hdr-fuel-v">—</b></button>
+  </div>
+  <span class="hdr-spacer"></span>
+  <div class="pills">
+    <span id="pill-net" class="pill" hidden>Online</span>
+    <span id="pill-ai" class="pill" hidden>AI off</span>
+    <button class="db-btn" id="db-btn" aria-label="Training days calendar"><span class="db-seg db-seg-art"><span class="db-svg" id="db-svg"></span></span><span class="db-seg"><b class="num" id="db-streak">0</b><small>days</small></span><span class="db-seg"><b class="num" id="db-sessions">0</b><small>sessions</small></span></button>
+    <button class="life-btn" id="life-btn" aria-label="Goals and calendar" aria-controls="life-drawer"><svg class="ic"><use href="#l-life"/></svg></button>
+    <button class="me-btn" id="me-btn" aria-label="Your account"><span class="me-pic" id="me-pic"></span></button>
+  </div>
+</header>
+
+<main>
+  <!-- ===================== COMMAND CENTER ===================== -->
+  <section id="view-home" class="view active" aria-label="Home">
+    <div class="card ai-banner" id="ai-banner" hidden>
+      <div class="ai-banner-row">
+        <span class="tile tile-sm"><svg><use href="#i-ai"/></svg></span>
+        <div><b id="aib-title">Installing AI engine</b><div class="hint" id="aib-text" style="margin:0"></div></div>
+      </div>
+      <div class="progress" id="aib-progress" hidden>
+        <div class="progress-bar" id="aib-bar"></div>
+        <span class="progress-pct" id="aib-pct">0%</span>
+      </div>
+      <button class="btn btn-primary btn-block" id="aib-btn" style="margin-top:12px" hidden></button>
+    </div>
+
+    <div class="card cmd">
+      <div class="cmd-head"><span class="label">Home</span><span class="label num" id="h-date"></span></div>
+      <div class="cmd-stage">
+        <div class="hud hud-left">
+          <div class="hud-item"><span class="label">Strength level</span><b class="num" id="h-tier">—</b></div>
+          <div class="hud-item"><span class="label">Fitness level</span><b class="num" id="h-si">—</b></div>
+          <button class="hud-ring bf-ring" id="bf-ring" aria-label="Body fat percentage">
+            <svg viewBox="0 0 64 64"><circle class="ring-bg" cx="32" cy="32" r="27"/><circle class="ring-fg" id="bf-ringfg" cx="32" cy="32" r="27"/></svg>
+            <div><span class="label" id="bf-lbl">Body fat</span><b class="num" id="bf-val">—</b><small class="bf-src" id="bf-src"></small></div>
+          </button>
+        </div>
+        <div class="avatar-stage cmd-avatar" id="home-avatar"></div>
+        <div class="hud hud-right">
+          <div class="hud-ring" aria-label="Level progress">
+            <svg viewBox="0 0 64 64"><circle class="ring-bg" cx="32" cy="32" r="27"/><circle class="ring-fg" id="h-ring" cx="32" cy="32" r="27"/></svg>
+            <div><span class="label">XP lvl</span><b class="num" id="h-level">1</b></div>
+          </div>
+          <div class="hud-item"><span class="label">Volume</span><b class="num" id="h-volume">0</b></div>
+        </div>
+        <div class="musc-tag" id="musc-tag"><span class="musc-dot"></span><b id="musc-name">Whole body</b><button class="musc-x" id="musc-clear" aria-label="Show whole body" hidden><svg class="ic"><use href="#g-close"/></svg></button></div>
+      </div>
+      <div class="musc-chips" id="musc-chips" role="group" aria-label="Pick a muscle"></div>
+      <div class="musc-detail" id="musc-detail" hidden></div>
+      <form class="bf-form" id="bf-form" hidden>
+        <div class="bf-form-head"><b>Body fat percentage</b><span class="hint" id="bf-note" style="margin:0"></span></div>
+        <p class="hint" style="margin:0">For a more exact result, measure with a soft tape (relaxed, not sucking in) and Agōn calculates it with the US Navy formula.</p>
+        <div class="two">
+          <label class="field" style="margin:0"><span id="bf-waist-l">Waist at the navel</span><input type="number" id="bf-waist" inputmode="decimal" step="0.5"></label>
+          <label class="field" style="margin:0"><span id="bf-neck-l">Neck below the Adam's apple</span><input type="number" id="bf-neck" inputmode="decimal" step="0.5"></label>
+        </div>
+        <label class="field" style="margin:0" id="bf-hip-wrap"><span id="bf-hip-l">Hips at the widest point</span><input type="number" id="bf-hip" inputmode="decimal" step="0.5"></label>
+        <div class="btn-row"><button type="button" class="btn btn-secondary" id="bf-auto">Clear measurements</button><button type="submit" class="btn btn-primary">Calculate</button></div>
+      </form>
+      <div class="xp-row">
+        <span class="label">XP</span>
+        <div class="xpbar"><div id="h-xpfill"></div></div>
+        <span class="num xp-num" id="h-xp">0 / 100</span>
+      </div>
+      <div id="today-body"></div>
+    </div>
+
+  </section>
+
+  <!-- ===================== WORKOUT ROUTINE ===================== -->
+  <section id="view-calendar" class="view" aria-label="Workout routine">
+    <div class="cal-head rw-head">
+      <div><span class="label" id="rw-sub">Weekly routine · repeats every week</span><h2 id="cal-title">My week</h2></div>
+      <div class="btn-row" style="gap:6px;flex-wrap:nowrap"><button class="btn btn-secondary rw-switch" id="rw-alarms" aria-label="Set alarms"><svg class="ic"><use href="#i-sound"/></svg><span>Alarms</span></button>
+      <button class="btn btn-secondary rw-switch" id="rw-switch"><svg class="ic"><use href="#i-timer"/></svg><span>Switch</span></button></div>
+    </div>
+    <div class="rw-editbar" id="rw-editbar" hidden>
+      <span>Tap a day to pick sessions from Session or add everyday tasks. Changes save as you go.</span>
+      <div class="btn-row"><button class="btn btn-secondary" id="rw-edit-use">Use weekly</button><button class="btn btn-go" id="rw-edit-done">Done</button></div>
+    </div>
+    <div class="cw-stats" id="rw-stats"></div>
+    <div class="cw card">
+      <div class="cw-grid" id="rw-days"></div>
+    </div>
+    <p class="hint">Tap a day to choose its workout. Switch to a different routine in Session.</p>
+    <!-- the tapped day grows into this panel (same card, zoomed) -->
+    <div class="rw-zoom" id="rw-zoom" hidden>
+      <div class="rwz-face" id="rwz-face" aria-hidden="true"></div>
+      <div class="rwz-body" id="rwz-body">
+    <div class="backbar">
+      <button class="icon-btn" id="rd-back" aria-label="Back to the week"><svg class="ic"><use href="#g-back"/></svg></button>
+      <div><span class="label" id="rd-sub">Every week</span><h1 id="rd-title">Monday</h1></div>
+    </div>
+    <div class="card rd-tl-card">
+      <div class="card-head"><h2>Hour by hour</h2><span class="label" id="rd-tl-hint">Tap an hour to move it</span></div>
+      <div class="rd-tl" id="rd-tl"></div>
+    </div>
+    <div id="rd-current"></div>
+      </div>
+    </div>
+  </section>
+
+
+
+  <!-- ===================== 1. INSTANT AI SESSION ===================== -->
+  <section id="view-create-quick" class="view" aria-label="Instant AI session">
+    <div class="backbar">
+      <button class="icon-btn" data-goto="home" data-back aria-label="Back"><svg class="ic"><use href="#g-back"/></svg></button>
+      <span class="tile tile-sm"><svg><use href="#i-ai"/></svg></span>
+      <h1>Instant AI session</h1>
+    </div>
+    <p class="for-slot" hidden></p>
+    <div class="card">
+      <div class="card-head"><h2>Target muscle groups</h2><span class="label">Select one or more</span></div>
+      <div class="chips chips-pick" id="q-groups"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Duration</h2><b class="num big-num" id="q-dur-val">30 min</b></div>
+      <input type="range" id="q-dur" min="5" max="180" step="1" value="30" aria-label="Duration in minutes">
+      <div class="range-scale num"><span>15</span><span>30</span><span>45</span><span>60</span><span>75</span><span>90</span></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Intensity</h2><span class="label" id="q-rpe-desc"></span></div>
+      <div class="rpe-row" id="q-rpe"></div>
+    </div>
+    <button id="btn-q-gen" class="btn btn-go btn-block btn-xl"><svg class="ic"><use href="#i-ai"/></svg><span>Generate session</span></button>
+    <p class="hint engine-note"></p>
+    <p class="hint" id="q-status" aria-live="polite"></p>
+  </section>
+
+  <!-- ===================== BUILD IT YOUR WAY (specific request, Agōn fills the rest) ===================== -->
+  <section id="view-create-specific" class="view" aria-label="Build it your way">
+    <div class="backbar">
+      <button class="icon-btn" data-goto="home" data-back aria-label="Back"><svg class="ic"><use href="#g-back"/></svg></button>
+      <span class="tile tile-sm"><svg><use href="#i-pencil"/></svg></span>
+      <h1>Build it your way</h1>
+    </div>
+    <p class="for-slot" hidden></p>
+    <p class="hint" style="margin:0 2px 2px">Choose only what matters to you. Anything you leave blank, Agōn fills in to match your level and equipment.</p>
+    <div class="card">
+      <div class="card-head"><h2>Must include</h2><span class="label">Optional</span></div>
+      <form class="sp-add" id="sp-must-form" autocomplete="off">
+        <input type="text" id="sp-must-in" list="ex-names" placeholder="e.g. Pull-Up, Goblet Squat" maxlength="60" aria-label="Exercise to include">
+        <button class="btn" type="submit">Add</button>
+      </form>
+      <div class="chips" id="sp-must"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Focus on</h2><span class="label">Pick any</span></div>
+      <div class="chips chips-pick" id="sp-targets"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Avoid</h2><span class="label">Pick any</span></div>
+      <div class="chips chips-pick" id="sp-avoid"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Equipment today</h2><span class="label">Defaults to yours</span></div>
+      <div class="chips chips-pick" id="sp-equip"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Style</h2><span class="label" id="sp-style-desc"></span></div>
+      <div class="chips chips-pick" id="sp-style"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Duration</h2><b class="num big-num" id="sp-dur-val">45 min</b></div>
+      <input type="range" id="sp-dur" min="5" max="180" step="1" value="45" aria-label="Duration in minutes">
+      <div class="range-scale num"><span>10</span><span>30</span><span>60</span><span>90</span><span>120</span></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Intensity</h2><span class="label" id="sp-rpe-desc"></span></div>
+      <div class="rpe-row" id="sp-rpe"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Anything else?</h2><span class="label">Optional</span></div>
+      <textarea id="sp-notes" rows="3" maxlength="400" placeholder="e.g. finish with a plank, 90s rest on big lifts, keep it quiet for the apartment"></textarea>
+      <label class="field" style="margin-top:10px"><span>Session name (optional)</span><input type="text" id="sp-title" maxlength="40" placeholder="Agōn names it for you"></label>
+    </div>
+    <button id="btn-sp-gen" class="btn btn-go btn-block btn-xl"><svg class="ic"><use href="#i-ai"/></svg><span>Build my session</span></button>
+    <p class="hint" id="sp-status" aria-live="polite"></p>
+  </section>
+
+  <!-- ===================== 2. ARCHITECT FRESH WEEK ===================== -->
+  <!-- ===================== TRAINING STREAK (trained vs skipped days) ===================== -->
+  <section id="view-streak" class="view" aria-label="Training streak">
+    <div class="backbar">
+      <button class="icon-btn" data-goto="home" data-back aria-label="Back"><svg class="ic"><use href="#g-back"/></svg></button>
+      <h1>Training days</h1>
+    </div>
+    <div class="card sk-top">
+      <div class="sk-db" id="sk-db"></div>
+      <div class="sk-stats">
+        <div><b class="num" id="sk-streak">0</b><span class="label">Day streak</span></div>
+        <div><b class="num" id="sk-sessions">0</b><span class="label">Sessions</span></div>
+        <div><b class="num" id="sk-best">0</b><span class="label">Best streak</span></div>
+      </div>
+      <p class="hint" id="sk-plates" style="margin:10px 0 0;text-align:center"></p>
+    </div>
+    <div class="card">
+      <div class="sk-nav">
+        <button class="icon-btn" id="sk-prev" aria-label="Previous week"><svg class="ic"><use href="#g-back"/></svg></button>
+        <div><span class="label" id="sk-label">This week</span><h2 id="sk-range"></h2></div>
+        <button class="icon-btn sk-next" id="sk-next" aria-label="Next week"><svg class="ic"><use href="#g-back"/></svg></button>
+      </div>
+      <div class="sk-week" id="sk-week"></div>
+      <div class="sk-sum" id="sk-sum"></div>
+      <div class="sk-legend"><span class="t">Trained</span><span class="s">Skipped</span><span class="f">Upcoming</span></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Past weeks</h2><span class="label" id="sk-rate"></span></div>
+      <div class="sk-hist" id="sk-hist"></div>
+    </div>
+  </section>
+
+  <section id="view-create-week" class="view" aria-label="Architect a fresh weekly routine">
+    <div class="backbar">
+      <button class="icon-btn" data-goto="player" data-back aria-label="Back"><svg class="ic"><use href="#g-back"/></svg></button>
+      <span class="tile tile-sm"><svg><use href="#i-calendar"/></svg></span>
+      <h1 id="wb-heading">Architect fresh weekly routine</h1>
+    </div>
+    <div class="card">
+      <label class="field" style="margin:0"><span>Routine name</span><input type="text" id="wb-name" maxlength="40" placeholder="e.g. Summer strength"></label>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Training days</h2><span class="label" id="wb-count"></span></div>
+      <div class="daychips" id="wb-days"></div>
+      <p class="hint" id="wb-days-hint"></p>
+    </div>
+    <div class="card">
+      <h2>Goal</h2>
+      <div class="seg grid2" id="wb-goals" role="group" aria-label="Goal">
+        <button class="seg-btn" data-goal="strength">Strength</button>
+        <button class="seg-btn" data-goal="muscle">Hypertrophy</button>
+        <button class="seg-btn" data-goal="fatloss">Conditioning</button>
+        <button class="seg-btn" data-goal="general">General fitness</button>
+      </div>
+      <label class="field"><span>Split</span>
+        <select id="wb-split">
+          <option value="auto">Auto (best for your number of days)</option>
+          <option value="full">Full body</option>
+          <option value="ul">Upper / Lower</option>
+          <option value="ppl">Push / Pull / Legs</option>
+        </select>
+      </label>
+      <div class="two">
+        <label class="field"><span>Minutes per session</span><input type="number" id="wb-min" inputmode="numeric" min="1" max="300" step="1"></label>
+        <label class="field"><span>Start time</span><input type="time" id="wb-time" value="18:00" step="60"></label>
+      </div>
+      <label class="row-toggle"><span>Active recovery on rest days<small class="hint" style="display:block;margin:0">20-minute mobility sessions at RPE 4</small></span><input type="checkbox" id="wb-recovery" checked></label>
+      <label class="row-toggle"><span>Write sessions with the AI engine<small class="hint" id="wb-ai-hint" style="display:block;margin:0"></small></span><input type="checkbox" id="wb-ai"></label>
+    </div>
+    <div class="card periodization">
+      <div class="card-head"><h2>Periodization preview</h2><span class="label">Undulating load</span></div>
+      <div id="wb-preview"></div>
+    </div>
+    <button id="btn-wb-build" class="btn btn-secondary btn-block"><svg class="ic"><use href="#i-ai"/></svg><span>Generate sessions for these days</span></button>
+    <p class="hint" id="wb-status" aria-live="polite">Writes a session for each training day from your goal, equipment and strength. You can change any day below.</p>
+    <div class="card">
+      <div class="card-head"><h2>Sessions in this routine</h2><span class="label num" id="wb-sum"></span></div>
+      <div id="wb-rows"></div>
+    </div>
+    <div class="btn-row">
+      <button id="btn-wb-save" class="btn btn-secondary">Save routine</button>
+      <button id="btn-wb-use" class="btn btn-go">Save &amp; use weekly</button>
+    </div>
+  </section>
+
+  <!-- ===================== 3. CUSTOM DETAILED AI DIRECTIVE ===================== -->
+  <section id="view-create-custom" class="view" aria-label="Custom detailed AI directive">
+    <div class="backbar">
+      <button class="icon-btn" data-goto="home" data-back aria-label="Back"><svg class="ic"><use href="#g-back"/></svg></button>
+      <span class="tile tile-sm"><svg><use href="#i-pencil"/></svg></span>
+      <h1 id="c-heading">Custom directive</h1>
+    </div>
+    <p class="for-slot" hidden></p>
+    <div class="card">
+      <div class="card-head"><h2 id="c-sub">Specify your constraints</h2><span class="label">Sets · rests · loads · goals</span></div>
+      <textarea id="c-prompt" rows="6" placeholder="e.g. Heavy upper pull + grip endurance, 45 mins, 90s rest on compounds, 45s on accessories"></textarea>
+      <div class="chips" id="c-examples"></div>
+    </div>
+    <button id="btn-c-gen" class="btn btn-go btn-block btn-xl"><svg class="ic"><use href="#i-ai"/></svg><span>Compile session</span></button>
+    <p class="hint engine-note"></p>
+    <p class="hint" id="c-status" aria-live="polite"></p>
+  </section>
+
+  <!-- ===================== EDITOR ===================== -->
+  <section id="view-create-own" class="view" aria-label="Edit session">
+    <div class="backbar">
+      <button class="icon-btn" id="ed-back" data-goto="home" data-back aria-label="Back"><svg class="ic"><use href="#g-back"/></svg></button>
+      <span class="tile tile-sm"><svg><use href="#i-pencil"/></svg></span>
+      <h1 id="ed-heading">Edit session</h1>
+    </div>
+    <div class="card">
+      <label class="field"><span>Session name</span><input type="text" id="ed-title" maxlength="60" autocomplete="off"></label>
+      <div class="seg" role="group" aria-label="Exercise order">
+        <button data-edorder="straight" class="seg-btn active">Straight sets</button>
+        <button data-edorder="circuit" class="seg-btn">Circuit (rounds)</button>
+      </div>
+    </div>
+    <div id="ed-list"></div>
+    <datalist id="ex-names"></datalist>
+    <button id="btn-ed-add" class="btn btn-secondary btn-block"><svg class="ic"><use href="#g-plus"/></svg><span>Add exercise</span></button>
+    <div class="savebar">
+      <div><b class="num" id="ed-est">~0 min</b><div class="hint" style="margin:0">Applies everywhere it's scheduled</div></div>
+      <button id="btn-ed-save" class="btn btn-primary"><svg class="ic"><use href="#i-check"/></svg><span>Save</span></button>
+    </div>
+  </section>
+
+  <!-- ===================== ACTIVE TRAINING PLAYER ===================== -->
+  <section id="view-player" class="view" aria-label="Active session">
+    <!-- Library: saved weekly routines and every session (shown when no workout is running) -->
+    <div id="player-empty" class="lib">
+      <div class="cal-head"><div><span class="label">Sessions · your library</span><h2>Routines &amp; sessions</h2></div></div>
+      <button class="lib-today" id="empty-start-today" hidden></button>
+      <div class="seg lib-tabs" role="tablist" aria-label="Library">
+        <button class="seg-btn active" data-libtab="routines" role="tab">Weekly routines</button>
+        <button class="seg-btn" data-libtab="sessions" role="tab">Sessions</button>
+      </div>
+      <div id="lib-routines">
+        <button class="btn btn-go btn-block btn-xl" id="lib-architect"><svg class="ic"><use href="#i-calendar"/></svg><span>Architect fresh weekly routine</span></button>
+        <div id="lib-rlist"></div>
+      </div>
+      <div id="lib-sessions" hidden>
+        <button class="btn btn-secondary btn-block" id="lib-newsession"><svg class="ic"><use href="#g-plus"/></svg><span>New session</span></button>
+        <div id="lib-slist"></div>
+      </div>
+    </div>
+
+    <div id="player" class="player phase-ready" hidden>
+      <div class="p-top">
+        <div>
+          <div class="p-title" id="p-title"></div>
+          <div class="p-progress num" id="p-progress"></div>
+        </div>
+        <button id="btn-wake" class="toggle" aria-pressed="false"></button>
+      </div>
+      <div class="overall"><div id="p-overall"></div></div>
+      <div class="p-phase" id="p-phase">GET READY</div>
+      <div class="p-stage">
+        <div class="avatar-stage p-avatar" id="p-avatar"></div>
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="ring-bg" cx="100" cy="100" r="90"></circle>
+            <circle class="ring-fg" id="ring-fg" cx="100" cy="100" r="90"></circle>
+          </svg>
+          <div class="ring-center">
+            <div class="p-time num" id="p-time">0</div>
+            <div class="p-unit" id="p-unit">sec</div>
+          </div>
+        </div>
+      </div>
+      <div class="p-ex">
+        <div class="p-name" id="p-name"></div>
+        <div class="p-meta">
+          <span id="p-weight" class="tag num"></span>
+          <span id="p-rpe" class="tag num"></span>
+        </div>
+        <div class="p-cue" id="p-cue"></div>
+        <div class="wstep" id="p-wstep" hidden>
+          <button class="icon-btn" id="p-wminus" aria-label="Less weight"><svg class="ic"><use href="#g-minus"/></svg></button>
+          <div><b class="num" id="p-wval"></b><small>load you're lifting</small></div>
+          <button class="icon-btn" id="p-wplus" aria-label="More weight"><svg class="ic"><use href="#g-plus"/></svg></button>
+        </div>
+        <div class="p-next" id="p-next"></div>
+      </div>
+      <button id="btn-done" class="btn btn-go btn-block btn-xl" hidden><svg class="ic"><use href="#i-check"/></svg><span>Set complete</span></button>
+      <div class="controls">
+        <button id="btn-prev" class="btn btn-ctrl" aria-label="Previous step"><svg class="ic"><use href="#g-prev"/></svg></button>
+        <button id="btn-pause" class="btn btn-ctrl btn-ctrl-main" aria-label="Pause"><svg class="ic"><use href="#g-pause"/></svg></button>
+        <button id="btn-next" class="btn btn-ctrl" aria-label="Skip step"><svg class="ic"><use href="#g-next"/></svg></button>
+      </div>
+      <div class="btn-row">
+        <button id="btn-add15" class="btn btn-secondary" hidden>+15s rest</button>
+        <button id="btn-voice" class="btn btn-secondary"></button>
+        <button id="btn-end" class="btn btn-danger">Finish</button>
+      </div>
+    </div>
+
+    <!-- Post-session biometric summary -->
+    <div id="reward" class="card reward" hidden>
+      <div class="rw-stage">
+        <div class="avatar-stage" id="rw-av-old"></div>
+        <div class="avatar-stage rw-new" id="rw-av-new"></div>
+      </div>
+      <div class="rw-levelup" id="rw-levelup" hidden>LEVEL UP</div>
+      <div class="label">Post-session summary</div>
+      <div class="rw-xp num">+<span id="rw-xp">0</span> XP</div>
+      <div class="xpbar big"><div id="rw-fill"></div></div>
+      <div class="xp-meta num"><span id="rw-level">Level 1</span><span id="rw-xpnum"></span></div>
+      <div class="rw-grid" id="rw-grid"></div>
+      <div id="rw-regions"></div>
+      <ul class="rw-notes" id="rw-notes"></ul>
+      <div class="btn-row">
+        <button class="btn btn-secondary" data-goto="calendar">Workout routine</button>
+        <button class="btn btn-primary" data-goto="home">Done</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== SYSTEM & AI ENGINE ===================== -->
+  <!-- ===================== COACH LAB ===================== -->
+  <!-- ===================== LEADERBOARD ===================== -->
+  <section id="view-board" class="view" aria-label="Leaderboard">
+    <div class="cal-head"><div><span class="label">Everyone on Agōn</span><h2>Leaderboard</h2></div></div>
+    <div class="card lb-card" id="lb-card">
+      <div class="card-head"><h2>Rankings</h2><span class="label" id="lb-status"></span></div>
+      <div class="lb-me" id="lb-me"></div>
+      <div class="seg lb-tabs" role="tablist" aria-label="Rank by">
+        <button class="seg-btn active" data-lb="xp">XP</button>
+        <button class="seg-btn" data-lb="strength">Strength</button>
+        <button class="seg-btn" data-lb="fitness">Fitness</button>
+      </div>
+      <ol class="lb-list" id="lb-list"></ol>
+      <label class="row-toggle lb-opt"><span>Show me on the leaderboard<small class="hint" style="display:block;margin:0">Shares your username, levels, XP and streak. Never your body details.</small></span><input type="checkbox" id="lb-on"></label>
+    </div>
+
+  </section>
+
+  <!-- ===================== TODAY'S FOCUS (from the header) ===================== -->
+  <section id="view-focus" class="view" aria-label="Today's focus">
+    <div class="backbar">
+      <button class="icon-btn" data-goto="home" data-back aria-label="Back"><svg class="ic"><use href="#g-back"/></svg></button>
+      <h1>Today's focus</h1>
+    </div>
+    <div id="sx-focus-slot"></div>
+  </section>
+
+  <!-- ===================== FUEL TODAY (from the header) ===================== -->
+  <section id="view-fuel" class="view" aria-label="Fuel today">
+    <div class="backbar">
+      <button class="icon-btn" data-goto="home" data-back aria-label="Back"><svg class="ic"><use href="#g-back"/></svg></button>
+      <h1>Fuel · today</h1>
+    </div>
+    <div id="fuel-slot"></div>
+  </section>
+
+  <section id="view-coach" class="view" aria-label="Coach Lab">
+    <div class="backbar">
+      <span class="tile tile-sm"><svg><use href="#i-heart"/></svg></span>
+      <h1>Coach Lab</h1>
+    </div>
+    <div class="card lab-goal">
+      <div class="card-head"><h2>Your goal</h2><span class="label">Works offline</span></div>
+      <div class="chips chips-pick" id="lab-goals"></div>
+    </div>
+    <div class="seg lab-tabs" role="tablist" aria-label="Coach Lab">
+      <button class="seg-btn active" data-labtab="fuel" role="tab">Fuel</button>
+      <button class="seg-btn" data-labtab="recover" role="tab">Recover</button>
+      <button class="seg-btn" data-labtab="moves" role="tab">Exercises</button>
+      <button class="seg-btn" data-labtab="chat" role="tab">Ask</button>
+    </div>
+
+    <div class="lab-pane" id="lab-fuel">
+      <div class="card">
+        <div class="card-head"><h2>Today's fuel</h2><span class="label" id="fuel-day"></span></div>
+        <div id="fuel-body"></div>
+        <label class="field" style="margin-top:12px"><span>Diet</span>
+          <select id="lab-diet"><option value="omnivore">Everything</option><option value="vegetarian">Vegetarian</option><option value="vegan">Vegan</option></select>
+        </label>
+      </div>
+      <div class="card" id="fuel-meals"></div>
+    </div>
+
+    <div class="lab-pane" id="lab-recover" hidden>
+      <div class="card"><div id="rec-top"></div></div>
+      <div class="card"><div class="card-head"><h2>Muscle fatigue</h2><span class="label">Last 14 days</span></div><div id="rec-fatigue"></div></div>
+      <div class="card" id="rec-plan"></div>
+      <div class="card">
+        <div class="card-head"><h2>Mobility for today</h2><span class="label" id="rec-mob-min"></span></div>
+        <ul class="lab-list" id="rec-mob"></ul>
+        <button class="btn btn-secondary btn-block" id="rec-mob-go" style="margin-top:12px"><svg class="ic"><use href="#i-timer"/></svg><span>Start this mobility session</span></button>
+      </div>
+    </div>
+
+    <div class="lab-pane" id="lab-moves" hidden>
+      <div class="card">
+        <div class="card-head"><h2>Best exercise for…</h2><span class="label">With your equipment</span></div>
+        <div class="chips chips-pick" id="mv-muscles"></div>
+      </div>
+      <div id="mv-list"></div>
+    </div>
+
+    <div class="lab-pane" id="lab-chat" hidden>
+      <div class="card chat-card">
+        <div class="chat-log" id="chat-log" aria-live="polite"></div>
+        <div class="chips" id="chat-suggest"></div>
+        <div class="chat-cam-menu" id="chat-cam-menu" hidden>
+          <button class="chip" type="button" data-photo="equipment">📷 Show my gym equipment</button>
+          <button class="chip" type="button" data-photo="meal">🍽️ Scan my meal</button>
+        </div>
+        <input type="file" id="chat-photo" accept="image/*" hidden>
+        <form class="chat-form" id="chat-form">
+          <button class="btn btn-secondary chat-cam" type="button" id="chat-cam" aria-label="Send a photo"><svg class="ic" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+          <input type="text" id="chat-input" placeholder="Ask about training, food or recovery" autocomplete="off" aria-label="Ask your coach">
+          <button class="btn btn-primary" type="submit" aria-label="Send"><svg class="ic"><use href="#i-bolt"/></svg></button>
+        </form>
+        <p class="hint" id="chat-engine" style="margin:8px 0 0"></p>
+      </div>
+    </div>
+    <p class="hint">General guidance for healthy adults, not medical advice. Check with a doctor for injuries, conditions or pregnancy.</p>
+  </section>
+
+  <section id="view-profile" class="view" aria-label="Profile">
+    <div class="card account-card">
+      <div class="acct-top">
+        <label class="acct-photo" aria-label="Change profile picture">
+          <span class="me-pic big" id="acct-pic"></span>
+          <span class="acct-cam"><svg class="ic"><use href="#g-plus"/></svg></span>
+          <input type="file" id="acct-file" accept="image/*">
+        </label>
+        <div class="acct-id">
+          <b id="acct-name">Athlete</b>
+          <small id="acct-sub">Saved on this device</small>
+        </div>
+      </div>
+      <label class="field"><span>Username</span>
+        <div class="acct-row"><input type="text" id="acct-username" maxlength="32" autocomplete="nickname" placeholder="Pick a username"><button class="btn btn-secondary" id="acct-save">Save</button></div>
+      </label>
+      <div class="btn-row" id="acct-actions">
+        <button class="btn btn-secondary" id="acct-remove-photo" hidden>Remove photo</button>
+        <button class="btn btn-secondary" id="acct-signin" hidden>Sign in</button>
+        <button class="btn btn-secondary" id="acct-signout" hidden>Sign out</button>
+      </div>
+    </div>
+    <div class="card" id="ai-card" hidden><!-- AI runs automatically in the background; no settings shown -->
+      <div class="card-head"><h2>AI engine</h2><span id="gpu-status" class="tag">Checking…</span></div>
+      <div class="model-list" id="model-list"></div>
+      <label class="field"><span>Active model</span>
+        <select id="model-select" data-pf="model">
+          <option value="llama">Llama 3.2 3B · best quality · ~2.3 GB</option>
+          <option value="qwen">Qwen 2.5 1.5B · lightweight · ~1.6 GB</option>
+          <option value="mini">Llama 3.2 1B · best for phones · ~0.9 GB</option>
+        </select>
+      </label>
+      <button id="btn-init-ai" class="btn btn-primary btn-block"></button>
+      <div class="progress" id="ai-progress" hidden>
+        <div class="progress-bar" id="ai-progress-bar"></div>
+        <span class="progress-pct" id="ai-progress-pct">0%</span>
+      </div>
+      <p class="hint" id="ai-status-text"></p>
+      <div class="storage">
+        <div class="card-head" style="margin:14px 0 8px"><b>On-device storage</b><span class="label num" id="storage-text">—</span></div>
+        <div class="meter"><div id="storage-bar"></div></div>
+        <div class="storage-row">
+          <span class="hint" id="persist-text" style="margin:0"></span>
+          <button class="btn btn-secondary btn-sm" id="btn-persist">Protect storage</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="body-cards">
+    <div class="card" id="about-card">
+      <div class="card-head"><h2>About you</h2><span class="label">Required</span></div>
+      <div class="two">
+        <label class="field"><span>Age</span><input type="number" inputmode="numeric" min="13" max="100" id="b-age" placeholder="e.g. 28"></label>
+        <label class="field"><span>Sex</span>
+          <select id="b-sex"><option value="">Choose…</option><option value="male">Male</option><option value="female">Female</option></select>
+        </label>
+      </div>
+      <div class="two" id="b-height-metric">
+        <label class="field"><span>Height (cm)</span><input type="number" inputmode="decimal" min="100" max="230" id="b-height" placeholder="e.g. 175"></label>
+        <label class="field"><span id="b-weight-label">Weight (kg)</span><input type="number" inputmode="decimal" min="25" max="300" step="0.1" id="b-weight" placeholder="e.g. 72"></label>
+      </div>
+      <div class="two" id="b-height-imperial" hidden>
+        <label class="field"><span>Height (ft)</span><input type="number" inputmode="numeric" min="3" max="7" id="b-ft" placeholder="5"></label>
+        <label class="field"><span>Height (in)</span><input type="number" inputmode="numeric" min="0" max="11" id="b-in" placeholder="9"></label>
+      </div>
+      <div class="opt-group"><span class="label">Physical condition &amp; disability</span>
+        <div class="chips chips-pick" id="b-conditions"></div>
+      </div>
+      <label class="field" id="b-note-wrap" hidden><span>Tell us more (optional)</span><input type="text" id="b-note" maxlength="160" placeholder="e.g. old ACL repair on my left knee"></label>
+      <p class="hint" id="b-cond-hint">Sessions avoid movements that don't suit your body. This isn't medical advice: check with your doctor if you're unsure.</p>
+    </div>
+
+    <div class="card" id="baseline-card">
+      <div class="card-head"><h2>Fitness baseline &amp; levels</h2><span class="label">vs. your age</span></div>
+      <p class="hint" style="margin-top:0">Your best right now, without rushing. Required fields are marked *; enter 0 if you can't do one yet.</p>
+      <div class="opt-group"><span class="label">Strength</span></div>
+      <div class="two">
+        <label class="field"><span>Push-ups in a row *</span><input type="number" inputmode="numeric" min="0" max="200" id="f-pushups"></label>
+        <label class="field"><span>Bodyweight squats in a row *</span><input type="number" inputmode="numeric" min="0" max="300" id="f-squats"></label>
+      </div>
+      <div class="two">
+        <label class="field"><span>Pull-ups in a row</span><input type="number" inputmode="numeric" min="0" max="60" id="f-pullups"></label>
+        <label class="field"><span>Plank hold (seconds) *</span><input type="number" inputmode="numeric" min="0" max="900" id="f-plank"></label>
+      </div>
+      <div class="three">
+        <label class="field"><span class="u-lift">Best squat (kg)</span><input type="number" inputmode="decimal" min="0" max="500" id="f-squatkg"></label>
+        <label class="field"><span class="u-lift">Best bench (kg)</span><input type="number" inputmode="decimal" min="0" max="400" id="f-benchkg"></label>
+        <label class="field"><span class="u-lift">Best deadlift (kg)</span><input type="number" inputmode="decimal" min="0" max="500" id="f-deadkg"></label>
+      </div>
+      <div class="opt-group"><span class="label">Stamina &amp; speed</span></div>
+      <div class="two">
+        <label class="field"><span>Non-stop jog (minutes) *</span><input type="number" inputmode="numeric" min="0" max="600" id="f-jog"></label>
+        <label class="field"><span>100 m sprint (seconds)</span><input type="number" inputmode="decimal" min="9" max="60" step="0.1" id="f-sprint"></label>
+      </div>
+      <label class="field"><span>Resting heart rate (bpm)</span><input type="number" inputmode="numeric" min="35" max="120" id="f-rhr"></label>
+      <div class="physique" id="physique" hidden></div>
+    </div>
+    </div>
+
+    <div class="card">
+      <h2>Equipment inventory</h2>
+      <div class="check-grid" id="equip-list"></div>
+      <label class="field" id="equip-other-wrap" hidden style="margin-top:12px"><span>What else do you have?</span><input type="text" id="equip-other" maxlength="160" placeholder="e.g. jump rope, medicine ball, rowing machine"></label>
+      <p class="hint">Sessions only prescribe what's ticked here.</p>
+    </div>
+
+    <div class="card">
+      <h2>Training preferences</h2>
+      <div class="two">
+        <label class="field"><span>Weight unit</span>
+          <select data-pf="unit"><option value="kg">Kilograms (kg)</option><option value="lbs">Pounds (lbs)</option></select>
+        </label>
+        <label class="field"><span>Experience</span>
+          <select data-pf="level">
+            <option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="advanced">Advanced</option>
+          </select>
+        </label>
+      </div>
+      <div class="two">
+        <label class="field"><span>Default length (min)</span><input type="number" inputmode="numeric" min="1" max="300" step="1" data-pf="duration"></label>
+        <label class="field"><span>Get-ready countdown (s)</span><input type="number" inputmode="numeric" min="0" max="60" data-pf="getReady"></label>
+      </div>
+      <label class="field"><span>Seconds per rep (auto-advance)</span><input type="number" inputmode="decimal" min="2" max="8" step="0.5" data-pf="tempo"></label>
+    </div>
+
+    <div class="card">
+      <h2>Voice, chimes &amp; screen</h2>
+      <label class="row-toggle"><span>Voice coach</span><input type="checkbox" data-pf="voice"></label>
+      <label class="row-toggle"><span>Spoken form cues</span><input type="checkbox" data-pf="cues"></label>
+      <label class="row-toggle"><span>Interval chimes</span><input type="checkbox" data-pf="beeps"></label>
+      <label class="row-toggle"><span>Keep screen awake in sessions</span><input type="checkbox" data-pf="wakeLock"></label>
+      <label class="row-toggle"><span>Coach alarm 1 minute before each thing on your schedule</span><input type="checkbox" data-pf="alarms"></label>
+      <button id="btn-test-voice" class="btn btn-secondary btn-block"><svg class="ic"><use href="#i-sound"/></svg><span>Test voice &amp; chimes</span></button>
+      <button id="btn-clock" class="btn btn-secondary btn-block" style="margin-top:8px"><svg class="ic"><use href="#i-sound"/></svg><span>Add today's alarms to my Clock app</span></button>
+      <div id="aa-link"></div>
+      <button id="btn-test-alarm" class="btn btn-secondary btn-block" style="margin-top:8px"><svg class="ic"><use href="#i-sound"/></svg><span>Test the alarm</span></button>
+      <button id="btn-push" class="btn btn-secondary btn-block" style="margin-top:8px"><svg class="ic"><use href="#i-sound"/></svg><span>Remind me when Agōn is closed</span></button>
+      <p class="hint" style="margin:8px 0 0">While Agōn is open, your coach calls out a minute before each thing on your schedule, even on silent. When it's closed you get a notification instead (on iPhone, add Agōn to your Home Screen first).</p>
+      <p class="hint" style="margin:8px 0 0">Human coach voices are built into the app: 6 coaches, no download, works in Airplane Mode. Pick yours in the Locker (hanger button) → Voice.</p>
+    </div>
+
+
+
+  </section>
+</main>
+
+
+</div><!-- /app-shell -->
+
+<!-- Bottom dock: the main bar, with the blue Goals & Calendar extension tucked behind its right end -->
+<div class="dock" id="dock">
+<nav class="tabbar" aria-label="Main">
+  <button data-goto="home" class="tab active"><svg class="ic-tab"><use href="#i-home"/></svg><span>Home</span></button>
+  <button data-goto="calendar" class="tab"><svg class="ic-tab"><use href="#i-calendar"/></svg><span>Routine</span></button>
+  <button data-goto="coach" class="tab"><svg class="ic-tab"><use href="#i-heart"/></svg><span>Coach</span></button>
+  <div class="fab-wrap"><button id="fab" class="fab" aria-label="Create" aria-expanded="false"><svg class="ic"><use href="#g-plus"/></svg></button></div>
+  <button data-goto="player" class="tab"><svg class="ic-tab"><use href="#i-timer"/></svg><span>Session</span></button>
+  <button data-goto="board" class="tab"><svg class="ic-tab"><use href="#i-trophy"/></svg><span>Ranks</span></button>
+  <button data-goto="profile" class="tab"><svg class="ic-tab"><use href="#i-user"/></svg><span>Profile</span></button>
+</nav>
+<nav class="lifebar" id="lifebar" aria-label="Goals and calendar" aria-controls="life-drawer">
+  <button class="lifebar-tab active" data-lifetab="calendar" aria-label="Calendar"><svg class="ic-tab"><use href="#i-calendar"/></svg><span>Calendar</span></button>
+  <button class="lifebar-tab" data-lifetab="goals" aria-label="Goals"><svg class="ic-tab"><use href="#l-flag"/></svg><span>Goals</span></button>
+</nav>
+</div>
+
+
+<!-- Glass dock with elevated + trigger -->
+<div class="studio" id="studio" hidden role="dialog" aria-modal="true" aria-labelledby="studio-title">
+  <div class="studio-head">
+    <div><span class="label">Drag to rotate</span><h1 id="studio-title">Locker</h1></div>
+    <button class="icon-btn studio-close" id="studio-close" aria-label="Close"><svg class="ic"><use href="#g-close"/></svg></button>
+  </div>
+    <div class="athlete-card">
+      
+      <div class="athlete-edit">
+        <div class="avatar-stage athlete-preview" id="profile-avatar"></div>
+        <div class="athlete-opts">
+          <div class="seg look-tabs" role="tablist" aria-label="Customize">
+            <button class="seg-btn active" data-looktab="body" role="tab">Body</button>
+            <button class="seg-btn" data-looktab="acc" role="tab">Accessories</button>
+            <button class="seg-btn" data-looktab="voice" role="tab">Voice</button>
+          </div>
+          <div class="look-pane" id="look-pane-voice" hidden>
+            <p class="hint" style="margin-top:0">Your coach talks you through every set in a real human voice. Pick a character; tap ▶ to hear it.</p>
+            <div class="voice-list" id="voice-list"></div>
+          </div>
+          <div class="look-pane" id="look-pane-acc" hidden>
+            <div class="opt-group"><span class="label">Headwear</span><div class="chips chips-pick" id="acc-accHead"></div></div>
+            <div class="opt-group"><span class="label">Eyewear</span><div class="chips chips-pick" id="acc-accEyes"></div></div>
+            <div class="opt-group"><span class="label">Ears</span><div class="chips chips-pick" id="acc-accEars"></div></div>
+            <div class="opt-group"><span class="label">Neck</span><div class="chips chips-pick" id="acc-accNeck"></div></div>
+            <div class="opt-group"><span class="label">Wrists</span><div class="chips chips-pick" id="acc-accWrist"></div></div>
+            <div class="opt-group"><span class="label">Hands</span><div class="chips chips-pick" id="acc-accHands"></div></div>
+            <div class="opt-group"><span class="label">Waist</span><div class="chips chips-pick" id="acc-accWaist"></div></div>
+            <div class="opt-group"><span class="label">Knees</span><div class="chips chips-pick" id="acc-accKnees"></div></div>
+            <div class="opt-group"><span class="label">Accessory colour</span><div class="swatches" id="acc-color"></div></div>
+            <button class="btn btn-secondary btn-block" id="acc-clear">Remove all accessories</button>
+          </div>
+          <div class="look-pane" id="look-pane-body">
+          <div class="opt-group"><span class="label">Frame</span><div class="seg" id="look-frame"></div></div>
+          <div class="opt-group" id="hair-group"><span class="label">Hair</span><div class="chips chips-pick" id="look-hair"></div></div>
+          <div class="opt-group" id="haircolor-group"><span class="label">Hair colour</span><div class="swatches" id="look-haircolor"></div></div>
+          <div class="opt-group" id="beard-group"><span class="label">Facial hair</span><div class="chips chips-pick" id="look-beard"></div></div>
+          <div class="opt-group"><span class="label">Outfit colours</span><div class="swatches" id="look-outfit"></div></div>
+          <div class="opt-group" id="top-group"><span class="label">Top</span><div class="chips chips-pick" id="look-top"></div></div>
+          <div class="opt-group"><span class="label">Bottoms</span><div class="chips chips-pick" id="look-bottoms"></div></div>
+          <div class="opt-group"><span class="label">Skin colour · natural</span><div class="swatches" id="look-color"></div></div>
+          <div class="opt-group"><span class="label">Skin colour · fantasy</span><div class="swatches" id="look-color-fx"></div>
+            <label class="swatch custom-skin" id="look-skin-custom-wrap" aria-pressed="false"><input type="color" id="look-skin-custom" aria-label="Pick any skin colour"><i></i>Any colour</label></div>
+          <div class="opt-group"><span class="label">Workout highlight</span><div class="swatches" id="look-hi"></div></div>
+          <div class="opt-group"><span class="label">Muscle definition</span><input type="range" id="look-depth" min="0" max="1" step="0.05" aria-label="Muscle definition"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+</div>
+
+<div class="auth-gate" id="auth-gate" hidden role="dialog" aria-modal="true" aria-labelledby="auth-title">
+  <div class="auth-inner">
+    <div class="auth-brand"><svg class="ic ic-logo"><use href="#i-logo"/></svg><span>Agōn</span></div>
+    <h1 id="auth-title">Welcome back</h1>
+    <p class="hint">Sign in once and Agōn remembers you on this device.</p>
+    <div class="seg auth-seg" role="tablist">
+      <button class="seg-btn active" data-authmode="in">Sign in</button>
+      <button class="seg-btn" data-authmode="up">Create account</button>
+    </div>
+    <div id="auth-form" class="auth-form"></div>
+  </div>
+</div>
+
+<div class="onboard" id="onboard" hidden role="dialog" aria-modal="true" aria-labelledby="onboard-title">
+  <div class="onboard-inner">
+    <div class="onboard-head"><svg class="ic ic-logo"><use href="#i-logo"/></svg><div><h2 id="onboard-title">Set up your profile</h2><p class="hint" style="margin:2px 0 0">Agōn shapes your athlete and every session around you. It stays on this device.</p></div></div>
+    <div id="onboard-slot"></div>
+    <p class="onboard-err" id="onboard-err" role="alert"></p>
+    <button class="btn btn-primary btn-block" id="onboard-done">Save and continue</button>
+  </div>
+</div>
+
+
+
+
+<!-- ============ Agōn Life: goals & everyday calendar (separate from training) ============ -->
+<div class="life-scrim" id="life-scrim" aria-hidden="true"></div>
+
+<aside class="life-drawer" id="life-drawer" role="dialog" aria-modal="true" aria-labelledby="life-title" aria-hidden="true">
+  <div class="life-head">
+    <div><span class="label">Life</span><h2 id="life-title">Goals &amp; calendar</h2></div>
+    <button class="icon-btn" id="life-close" aria-label="Close"><svg class="ic"><use href="#g-close"/></svg></button>
+  </div>
+  <div class="life-body">
+    <section class="life-focus" aria-labelledby="life-focus-h">
+      <div class="life-sub"><h3 id="life-focus-h"><svg><use href="#l-star"/></svg>Today's focus</h3><span class="life-count" id="life-focus-count">0/0</span></div>
+      <ul class="lf-list" id="life-focus-list"></ul>
+      <form class="lf-form" id="life-focus-form"><input type="text" id="life-focus-in" placeholder="Add a focus task for today" maxlength="100" aria-label="Focus task"><button class="btn btn-secondary" type="submit" aria-label="Add focus task"><svg class="ic"><use href="#g-plus"/></svg></button></form>
+    </section>
+
+    <div id="life-pane-calendar">
+      <div class="lc-head">
+        <button class="icon-btn" id="lc-prev" aria-label="Previous month"><svg class="ic"><use href="#g-back"/></svg></button>
+        <h3 id="lc-title"></h3>
+        <button class="lc-today" id="lc-today">Today</button>
+        <button class="icon-btn lc-next" id="lc-next" aria-label="Next month"><svg class="ic"><use href="#g-back"/></svg></button>
+      </div>
+      <div class="lc-grid" id="lc-grid"></div>
+      <div class="lc-legend"><span style="--c:#FF7A1A">Study / Work</span><span style="--c:#FFB070">Personal</span><span style="--c:#E8590C">Project</span><span style="--c:#FF6B4A">Deadline</span><span class="goal">Goal due</span></div>
+      <div class="life-sub la-head"><h3 id="la-title"></h3><button class="la-add" id="la-add" aria-label="Add event" aria-expanded="false" aria-controls="la-form"><svg class="ic"><use href="#g-plus"/></svg></button></div>
+      <form class="la-form" id="la-form" hidden>
+        <input type="text" id="la-title-in" placeholder="What's happening? (class, study block, meeting…)" maxlength="100" aria-label="Event title">
+        <div class="la-times"><label><span>Start</span><input type="time" id="la-start"></label><label><span>End</span><input type="time" id="la-end"></label></div>
+        <div class="la-cats" id="la-cats" role="group" aria-label="Category"></div>
+        <button class="btn btn-primary btn-block" type="submit">Add to day</button>
+      </form>
+      <ul class="la-list" id="la-list"></ul>
+    </div>
+
+    <div id="life-pane-goals" hidden>
+      <button class="btn btn-secondary btn-block lg-newbtn" id="lg-new" aria-expanded="false" aria-controls="lg-form"><svg class="ic"><use href="#g-plus"/></svg><span>New goal</span></button>
+      <form class="lg-form" id="lg-form" hidden>
+        <input type="text" id="lg-title-in" placeholder="Goal (e.g. Ace the chemistry final)" maxlength="100" aria-label="Goal title">
+        <label class="lg-date"><span>Target deadline</span><input type="date" id="lg-deadline"></label>
+        <div class="seg lg-terms" role="group" aria-label="Goal length">
+          <button type="button" class="seg-btn" data-term="short" aria-pressed="true">Short-term</button>
+          <button type="button" class="seg-btn" data-term="long" aria-pressed="false">Long-term</button>
+        </div>
+        <textarea id="lg-steps-in" rows="3" placeholder="Steps, one per line (optional)" aria-label="Steps, one per line"></textarea>
+        <button class="btn btn-primary btn-block" type="submit">Create goal</button>
+      </form>
+      <div id="lg-list"></div>
+    </div>
+  </div>
+</aside>
+
+<div class="backdrop" id="backdrop"></div>
+
+<!-- Command palette -->
+<div class="sheet palette slot-sheet" id="slot-sheet" role="dialog" aria-modal="true" aria-labelledby="slot-title" inert>
+  <div class="grabber"></div>
+  <div class="sheet-head">
+    <div><span class="label" id="slot-sub">Every Monday</span><h2 id="slot-title">Add at 18:00</h2></div>
+    <button class="icon-btn" data-close aria-label="Close"><svg class="ic"><use href="#g-close"/></svg></button>
+  </div>
+  <div class="seg" role="tablist" aria-label="What to add">
+    <button class="seg-btn active" data-slottab="workout" role="tab">Workout from Session</button>
+    <button class="seg-btn" data-slottab="task" role="tab">Everyday task</button>
+  </div>
+  <div class="slot-pane" id="slot-pane-workout">
+    <div class="slot-wedit" id="slot-wedit" hidden>
+      <label class="field"><span>Time</span><input type="time" id="slot-wtime" step="60"></label>
+      <button class="btn btn-secondary" type="button" id="slot-wremove">Remove from this day</button>
+      <p class="hint" style="margin:2px 0 0">Or tap another session below to swap it in.</p>
+    </div>
+    <div class="rd-list" id="rd-list"></div>
+  </div>
+  <div class="slot-pane" id="slot-pane-task" hidden>
+    <p class="hint" style="margin:0 0 8px">Anything you do every week: study, practice piano, meal prep, call home.</p>
+    <form id="rd-task-form" class="rd-task-form" autocomplete="off">
+      <label class="field"><span>What you do</span><input type="text" id="rd-task-name" maxlength="60" placeholder="e.g. Study Spanish" required></label>
+      <label class="field"><span>Description (optional)</span><input type="text" id="rd-task-desc" maxlength="240" placeholder="e.g. 2 lessons on Duolingo + 20 new words"></label>
+      <div class="two">
+        <label class="field"><span>Time</span><input type="time" id="rd-task-time" step="60" value="18:00"></label>
+        <label class="field"><span>Minutes</span><input type="number" id="rd-task-mins" inputmode="numeric" min="1" max="1440" step="1" value="30"></label>
+      </div>
+      <div class="btn-row"><button class="btn btn-secondary" type="button" id="rd-task-cancel">Cancel</button><button class="btn btn-go" type="button" id="rd-task-add">Add task</button></div>
+      <button class="btn btn-secondary btn-block" type="button" id="rd-task-del" hidden style="margin-top:8px">Remove this task</button>
+    </form>
+  </div>
+</div>
+<div class="sheet palette" id="new-sheet" role="dialog" aria-modal="true" aria-labelledby="new-title" inert>
+  <div class="grabber"></div>
+  <div class="sheet-head">
+    <div><span class="label">New session</span><h2 id="new-title">How do you want to make it?</h2></div>
+    <button class="icon-btn" data-close aria-label="Close"><svg class="ic"><use href="#g-close"/></svg></button>
+  </div>
+  <p class="for-slot" id="new-for" hidden></p>
+  <button class="opt" data-newkind="describe">
+    <span class="tile tile-md"><svg><use href="#i-pencil"/></svg></span>
+    <span><b>Describe it</b><span>Type what you want in your own words, e.g. "heavy legs, 40 min, no jumping".</span></span>
+  </button>
+  <button class="opt" data-newkind="specific">
+    <span class="tile tile-md"><svg><use href="#i-target"/></svg></span>
+    <span><b>Build it your way</b><span>Pick exercises, muscles and what to avoid. Agōn fills in the rest.</span></span>
+  </button>
+  <button class="opt" data-newkind="quick">
+    <span class="tile tile-md"><svg><use href="#i-ai"/></svg></span>
+    <span><b>Instant session</b><span>Choose muscle groups, time and intensity. Ready in seconds.</span></span>
+  </button>
+  <button class="opt" data-newkind="blank">
+    <span class="tile tile-md"><svg><use href="#g-plus"/></svg></span>
+    <span><b>Make it yourself</b><span>Start empty and add every exercise, set and rest by hand.</span></span>
+  </button>
+</div>
+<div class="sheet palette" id="plus-sheet" role="dialog" aria-modal="true" aria-labelledby="plus-title" inert>
+  <div class="grabber"></div>
+  <div class="sheet-head">
+    <div><span class="label">Command palette</span><h2 id="plus-title">Create</h2></div>
+    <button class="icon-btn" data-close aria-label="Close"><svg class="ic"><use href="#g-close"/></svg></button>
+  </div>
+  <p class="for-slot" id="plus-for" hidden></p>
+  <button class="opt" data-create="quick">
+    <span class="tile tile-md"><svg><use href="#i-ai"/></svg></span>
+    <span><b>Instant AI session</b><span>Muscle groups, 15–90 min, RPE 6–10. Seconds to generate.</span></span>
+  </button>
+  <button class="opt" data-create="specific">
+    <span class="tile tile-md"><svg><use href="#i-pencil"/></svg></span>
+    <span><b>Build it your way</b><span>Pick exercises, muscles and what to avoid. Agōn fills in the rest.</span></span>
+  </button>
+  <button class="opt" data-create="week" id="opt-week">
+    <span class="tile tile-md"><svg><use href="#i-calendar"/></svg></span>
+    <span><b>Architect fresh weekly routine</b><span>Build a 7-day routine of sessions and save it in Session.</span></span>
+  </button>
+  <button class="opt" data-create="custom">
+    <span class="tile tile-md"><svg><use href="#i-pencil"/></svg></span>
+    <span><b>Custom detailed AI directive</b><span>Exact constraints in, structured session with loads and cues out.</span></span>
+  </button>
+</div>
+
+<!-- Session drawer -->
+<div class="sheet" id="session-sheet" role="dialog" aria-modal="true" aria-labelledby="ss-title" inert>
+  <div class="grabber"></div>
+  <div class="sheet-head">
+    <div><h2 id="ss-title"></h2><div class="hint num" id="ss-sub" style="margin:2px 0 0"></div></div>
+    <button class="icon-btn" data-close aria-label="Close"><svg class="ic"><use href="#g-close"/></svg></button>
+  </div>
+  <ul class="ex-list drawer-list" id="ss-list"></ul>
+  <div class="resched" id="ss-resched" hidden>
+    <label class="field"><span>Date</span><input type="date" id="ss-date"></label>
+    <label class="field"><span>Time</span><input type="time" id="ss-time" step="60"></label>
+    <button class="btn btn-primary" id="ss-save">Save</button>
+  </div>
+  <div class="btn-row" id="ss-actions"></div>
+  <button class="btn btn-go btn-block btn-xl" id="ss-start" style="margin-top:12px"><svg class="ic"><use href="#g-play"/></svg><span>Launch session</span></button>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="./nutrition-engine.js"></script>
+<script src="./simple-ux.js"></script>
+<script type="module" src="./avatar-enhancer.js"></script>
+<script type="module" src="./periodization-engine.js"></script>
+<script src="./agon-master-wire.js"></script>
+<script type="module" src="./voice-and-ai-lock.js"></script>
+<script type="module" src="./ble-sensor.js"></script>
+<script type="module" src="./custom-select.js"></script>
+</body>
+</html>
