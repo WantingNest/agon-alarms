@@ -1,5 +1,6 @@
 import SwiftUI
 import AlarmKit
+import ActivityKit
 
 /// Agōn's alarms carry no extra data.
 struct AgonMeta: AlarmMetadata {}
@@ -13,11 +14,25 @@ final class AlarmService: ObservableObject {
         var id: UUID
         var date: Date
         var label: String
+        var sound: String? = nil
     }
 
     @Published var status = ""
     @Published var items: [Item] = []
     @Published var allowed = false
+    /// The coach's voice and how they phrase the alarm, sent by Agōn ("{t}" = "Time for leg day").
+    var voice: String? { get { UserDefaults.standard.string(forKey: "agon.voice") } set { UserDefaults.standard.set(newValue, forKey: "agon.voice") } }
+    var phrase: String? { get { UserDefaults.standard.string(forKey: "agon.phrase") } set { UserDefaults.standard.set(newValue, forKey: "agon.phrase") } }
+    @Published var useVoice: Bool = UserDefaults.standard.object(forKey: "agon.useVoice") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(useVoice, forKey: "agon.useVoice") }
+    }
+
+    func spoken(_ label: String) -> String? {
+        guard useVoice, voice != nil, label != "Something on your schedule" else { return nil }
+        let p = phrase ?? "{t}!"
+        let lower = label.prefix(1).lowercased() + label.dropFirst()
+        return p.replacingOccurrences(of: "{tl}", with: lower).replacingOccurrences(of: "{t}", with: label)
+    }
 
     private let key = "agon.items"
     static let server = "https://agon-board.willverwey.workers.dev"
@@ -84,10 +99,14 @@ final class AlarmService: ObservableObject {
                 metadata: AgonMeta(),
                 tintColor: Color(red: 1.0, green: 0.48, blue: 0.10)
             )
-            let config = AlarmManager.AlarmConfiguration<AgonMeta>.alarm(schedule: .fixed(date), attributes: attrs)
+            var soundName: String? = nil
+            if let v = voice, let text = spoken(label) { soundName = await CoachSound.make(voice: v, text: text) }
+            let config = AlarmManager.AlarmConfiguration<AgonMeta>.alarm(
+                schedule: .fixed(date), attributes: attrs,
+                sound: soundName.map { AlertConfiguration.AlertSound.named($0) } ?? .default)
             do {
                 _ = try await manager.schedule(id: id, configuration: config)
-                items.append(Item(id: id, date: date, label: label))
+                items.append(Item(id: id, date: date, label: label, sound: soundName))
                 ok += 1
             } catch {
                 status = "Couldn't set one alarm: \(error.localizedDescription)"
@@ -95,12 +114,14 @@ final class AlarmService: ObservableObject {
         }
         items.sort { $0.date < $1.date }
         save()
-        if ok > 0 { status = "Set \(ok) alarm\(ok == 1 ? "" : "s")." }
+        CoachSound.prune(keep: Set(items.compactMap(\.sound)))
+        let voiced = items.filter { $0.sound != nil }.count
+        if ok > 0 { status = "Set \(ok) alarm\(ok == 1 ? "" : "s")." + (voice != nil && useVoice ? (voiced > 0 ? " \(voiced) with your coach's voice." : " Coach voice unavailable right now — using the standard sound.") : "") }
         else if status.isEmpty { status = "No upcoming times to set." }
     }
 
     func test() async {
-        await set([(Date().addingTimeInterval(60), "Agōn test alarm")], replace: false)
+        await set([(Date().addingTimeInterval(60), "Time to test your alarm")], replace: false)
     }
 
     // MARK: links from Agōn
@@ -146,6 +167,11 @@ final class AlarmService: ObservableObject {
             for row in p.items {
                 guard row.count >= 2, case .n(let ms) = row[0] else { continue }
                 var label = "Agōn"; if case .s(let l) = row[1] { label = l }
+                if ms < 1000 {   // settings rows from Agōn
+                    if label.hasPrefix("v:") { voice = String(label.dropFirst(2)) }
+                    if label.hasPrefix("s:") { phrase = String(label.dropFirst(2)) }
+                    continue
+                }
                 list.append((Date(timeIntervalSince1970: ms / 1000), label))
             }
             await set(list, replace: true)

@@ -72,6 +72,15 @@ struct ContentView: View {
                 }
                 .padding(14).background(card, in: RoundedRectangle(cornerRadius: 14))
 
+                Toggle(isOn: $svc.useVoice) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Coach yells it").font(.subheadline.weight(.semibold))
+                        Text("Each alarm says what's next, in your coach's voice.").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .tint(orange).padding(14).background(card, in: RoundedRectangle(cornerRadius: 14))
+                .onChange(of: svc.useVoice) { _, _ in Task { await svc.sync(force: true) } }
+
                 if !svc.allowed {
                     Button { Task { await svc.authorize() } } label: {
                         Label("Allow alarms", systemImage: "alarm.fill").frame(maxWidth: .infinity)
@@ -92,6 +101,7 @@ struct ContentView: View {
                                 Text(it.date, format: .dateTime.weekday(.wide).day().month()).font(.caption).foregroundStyle(.secondary)
                             }
                             Text(it.label).font(.subheadline).lineLimit(2)
+                            if it.sound != nil { Image(systemName: "waveform").foregroundStyle(orange) }
                             Spacer()
                         }
                         .padding(14).background(card, in: RoundedRectangle(cornerRadius: 14))
