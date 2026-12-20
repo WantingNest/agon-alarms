@@ -14,7 +14,7 @@
    Bump VERSION whenever you change any app file.
    ========================================================= */
 
-const VERSION = 'agon-v182';
+const VERSION = 'agon-v183';
 const APP_CACHE = `${VERSION}-app`;
 const CDN_CACHE = `${VERSION}-cdn`;
 
@@ -37,6 +37,8 @@ const APP_SHELL = [
   './ble-sensor.js',
   './custom-select.js',
   './plan-reader.js',
+  './fonts/Geist.woff2',
+  './fonts/GeistMono.woff2',
   './avatar.js',
   './avatar-svg.js',
   './vendor/three.module.min.js',

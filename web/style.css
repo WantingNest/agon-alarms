@@ -1,3 +1,5 @@
+@font-face { font-family: "Geist"; src: url("fonts/Geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 /* =========================================================
    Agōn — style.css
    Precision dark interface: obsidian base, carbon surfaces,
@@ -1666,11 +1668,11 @@ html, body { font-feature-settings: "ss01", "cv11", "tnum"; letter-spacing: -.00
 h1, h2, h3, .cal-head h2 { letter-spacing: -.02em; font-weight: 750; }
 .label, .eyebrow { letter-spacing: .14em; font-weight: 600; }
 /* surfaces: flat panels with a crisp edge instead of glow and gradient */
-.card, .sheet, .dock, .seg, .chip, .cw-cell, .lb-row, .stat, .hud-item, .hud-ring, .tpl-list li, .aa-step, .msg, .input, input, select, textarea, .cs-btn {
+.card, .sheet, .seg, .chip, .cw-cell, .lb-row, .stat, .hud-item, .hud-ring, .tpl-list li, .aa-step, .msg, .input, input, select, textarea, .cs-btn {
   box-shadow: none !important; }
 .card { background: var(--surface); border: 1px solid var(--line); }
 .sheet { border-top: 1px solid var(--line-2); }
-.dock { background: #0d0f15 !important; border: 1px solid var(--line-2); -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.dock { background: none !important; border: 0 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 /* buttons: solid, square-cornered, no glow */
 .btn { box-shadow: none !important; letter-spacing: .01em; font-weight: 650; }
 .btn-go, .btn-primary { background: var(--accent) !important; color: var(--accent-ink) !important; border: 1px solid #ff9447; }
@@ -1725,7 +1727,38 @@ hr, .divider { border: 0; border-top: 1px solid var(--line-2); }
 .input, input[type="text"], input[type="number"], input[type="email"], textarea, .cs-btn { background: var(--bg) !important; border: 1px solid var(--line-2) !important; }
 .input:focus, input:focus, textarea:focus { border-color: var(--accent) !important; outline: none; }
 /* tab bar: solid slab with a hairline top highlight */
-.dock { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06) !important; }
+.dock { box-shadow: none !important; }
 /* primary button: tiny arrow nudge on press, Apple-like crispness */
 .btn { transition: transform .12s var(--ease), background-color .12s; }
 .btn:active { transform: translateY(1px); }
+
+/* ===== Vercel layer: Geist type, true black, hairline #262626 edges, crosshairs, mono everywhere it counts ===== */
+:root {
+  --bg: #000; --surface: #0a0a0a; --surface-2: #111; --surface-3: #1a1a1a;
+  --line: #1f1f1f; --line-2: #2e2e2e; --muted: #a1a1a1; --faint: #6f6f6f;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --grid: rgba(255, 255, 255, .045); --tick: #5a5a5a;
+}
+html, body { font-family: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { background-size: 40px 40px; }
+.hint { color: var(--muted); }
+/* the tab bar: black slab, hairline edge */
+.tabbar { background: #0a0a0a !important; border: 1px solid var(--line-2) !important; box-shadow: 0 12px 40px rgba(0, 0, 0, .7) !important; }
+.tab span { font-family: var(--mono); }
+/* header pills */
+.topbar { background: rgba(0, 0, 0, .92) !important; border-bottom: 1px solid var(--line) !important; }
+.topbar .hud-chip, .topbar .stat-pill, .topbar > * > .pill { background: #0a0a0a !important; border-color: var(--line-2) !important; }
+/* buttons: Vercel's black / white secondary, orange primary */
+.btn-secondary { background: #0a0a0a !important; border: 1px solid var(--line-2) !important; color: var(--text); }
+.btn-secondary:active { background: #161616 !important; }
+.seg { background: #000 !important; border-color: var(--line-2) !important; }
+.seg-btn.active { background: #161616 !important; color: #fff; }
+.chip { background: #0a0a0a; }
+/* cards: bigger crosshairs that sit on the edges, like Vercel's grid sections */
+.card { --tick: #6a6a6a; }
+.cw-cell { background: #0a0a0a !important; border-color: var(--line-2) !important; }
+.cw-cell.today { background: #0f0a05 !important; border-color: var(--accent) !important; }
+/* type */
+h1, h2 { font-weight: 650; letter-spacing: -.04em; }
+h3 { font-weight: 600; }
+.label { color: var(--faint); }
