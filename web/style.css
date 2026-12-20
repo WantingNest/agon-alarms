@@ -1764,3 +1764,6 @@ h3 { font-weight: 600; }
 .label { color: var(--faint); }
 /* no corner tick marks inside panels */
 .card { background: var(--surface) !important; }
+.clk-steps { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 10px; }
+.clk-steps li { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); }
+.clk-steps li > div { flex: 1; min-width: 0; }

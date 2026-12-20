@@ -5121,21 +5121,13 @@ function openClockSheet() {
       <button class="icon-btn" data-close aria-label="Close"><svg class="ic"><use href="#g-close"/></svg></button></div>
     <p class="hint" style="margin:0 0 10px">Clock alarms ring even on silent and with Agōn closed.</p>
     ${list}
-    ${ios ? `<p class="hint" style="margin:0 0 10px">Best option: the <b>Agōn iPhone app</b> sets these automatically. <a href="${AGON_ALARMS_GET}" target="_blank" rel="noopener">Get it</a>.</p>
-      <details class="clk-how"><summary>Or use a Shortcut (today's alarms)</summary>
-        ${items.length ? `<a class="btn btn-secondary btn-block" style="margin:8px 0" href="${iosShortcutUrl(items)}">Add today's ${items.length} alarm${items.length === 1 ? '' : 's'} to Clock</a>` : ''}
-        <ol>
-          <li>Open the <b>Shortcuts</b> app → <b>+</b> (new shortcut). Name it exactly <b>${SHORTCUT}</b>.</li>
-          <li>At the top, tap <b>Receive</b> input and choose <b>Text</b>.</li>
-          <li>Add <b>Split Text</b>: split <i>Shortcut Input</i> by <b>New Lines</b>.</li>
-          <li>Add <b>Repeat with Each</b> item in <i>Split Text</i>.</li>
-          <li>Inside the repeat, add <b>Split Text</b>: split <i>Repeat Item</i> by <b>Custom</b> <code>|</code>.</li>
-          <li>Add <b>Get Item from List</b> → <b>First Item</b>. Then add <b>Get Item from List</b> → <b>Last Item</b> from the same split text.</li>
-          <li>Add <b>Create Alarm</b>: time = the <i>first item</i>, label = the <i>last item</i>. Tap <b>›</b> on it and turn off <b>Show When Run</b>.</li>
-          <li>Done. Come back here and tap <b>Add to Clock</b>. The first time, iPhone asks to allow it: tap <b>Allow</b>.</li>
-        </ol>
-        <p class="hint" style="margin:6px 0 0">Tap the button again whenever your day changes. To clear old ones, swipe them away in Clock.</p>
-      </details>` : android ? '<p class="hint" style="margin:8px 0 0">Tap <b>Add</b> on each one: your Clock app opens with the alarm filled in. Tap <b>Save</b>.</p>'
+    ${ios ? `<ol class="clk-steps">
+        <li><span class="aa-n">1</span><div><b>First time only:</b> get the Shortcut, then tap <b>Add Shortcut</b>.
+          <a class="btn btn-secondary btn-block" style="margin-top:8px" href="./agon-alarms.shortcut" target="_blank" rel="noopener">Get the Agōn Alarms Shortcut</a></div></li>
+        <li><span class="aa-n">2</span><div>Come back here and tap <b>Add to Clock</b>. The first time, tap <b>Allow</b> when iPhone asks.
+          ${items.length ? `<a class="btn btn-go btn-block" style="margin-top:8px" href="${iosShortcutUrl(items)}">Add today's ${items.length} alarm${items.length === 1 ? '' : 's'} to Clock</a>` : '<span class="hint">Nothing left on today\'s routine.</span>'}</div></li>
+      </ol>
+      <p class="hint" style="margin:6px 0 0">Tap <b>Add to Clock</b> again whenever your day changes. To clear old ones, swipe them away in Clock.</p>` : android ? '<p class="hint" style="margin:8px 0 0">Tap <b>Add</b> on each one: your Clock app opens with the alarm filled in. Tap <b>Save</b>.</p>'
       : '<p class="hint" style="margin:8px 0 0">Open Agōn on your phone to add these to its Clock app.</p>'}
     <div class="clk-sound">
       <button class="btn btn-secondary btn-block" id="clock-sound" type="button">Download your coach's alarm sound</button>
