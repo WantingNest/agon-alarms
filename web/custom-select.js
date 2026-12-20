@@ -51,8 +51,9 @@ function enhance(sel) {
   btn.type = 'button'; btn.className = 'cs-btn';
   btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
   const label = sel.getAttribute('aria-label') || sel.closest('label')?.querySelector('span')?.textContent;
-  if (label) btn.setAttribute('aria-label', label);
+  // the spoken name is "Label: value", so voice control can use the text you see
   btn.innerHTML = `<span class="cs-val"></span>${CHEV}`;
+  if (label) btn.insertAdjacentHTML('afterbegin', `<span class="cs-sr">${label.replace(/[<&]/g, '')}: </span>`);
   sel.parentNode.insertBefore(wrap, sel);
   wrap.append(btn, sel);
   sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
@@ -60,7 +61,7 @@ function enhance(sel) {
   const st = { wrap, btn, pop: null, act: -1 };
   const opts = () => [...sel.options];
   const sync = () => {
-    const o = sel.options[sel.selectedIndex], v = btn.firstElementChild;
+    const o = sel.options[sel.selectedIndex], v = btn.querySelector('.cs-val');
     v.textContent = o ? o.textContent : '';
     v.classList.toggle('ph', !o || o.value === '');
     btn.disabled = sel.disabled;
@@ -162,13 +163,13 @@ function enhanceTime(inp) {
   wrap.className = 'cs'; btn.type = 'button'; btn.className = 'cs-btn';
   btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
   const label = inp.getAttribute('aria-label') || inp.closest('label')?.querySelector('span')?.textContent;
-  if (label) btn.setAttribute('aria-label', label);
   btn.innerHTML = `<span class="cs-val num"></span>${CLOCK}`;
+  if (label) btn.insertAdjacentHTML('afterbegin', `<span class="cs-sr">${label.replace(/[<&]/g, '')}: </span>`);
   inp.parentNode.insertBefore(wrap, inp); wrap.append(btn, inp);
   inp.tabIndex = -1; inp.setAttribute('aria-hidden', 'true');
   inp.style.cssText += ';position:absolute;inset:0;opacity:0;pointer-events:none;width:100%;height:100%';
   let pop = null;
-  const sync = () => { const v = btn.firstElementChild; v.textContent = inp.value || '--:--'; v.classList.toggle('ph', !inp.value); btn.disabled = inp.disabled; };
+  const sync = () => { const v = btn.querySelector('.cs-val'); v.textContent = inp.value || '--:--'; v.classList.toggle('ph', !inp.value); btn.disabled = inp.disabled; };
   const get = () => { const [h, m] = (inp.value || '18:00').split(':').map(Number); return { h: h || 0, m: m || 0 }; };
   const set = (h, m) => {
     const v = `${pad(h)}:${pad(m)}`;

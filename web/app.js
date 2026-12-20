@@ -2053,11 +2053,12 @@ function renderCalendar() {
     mins += m; n += list.length; tasks += items.length - list.length; if (list.length) dw++;
     void short; const exAbbr = t => esc(t.replace(/\bDumbbells?\b/gi, 'DB').replace(/\bBarbell\b/gi, 'BB').replace(/\bKettlebells?\b/gi, 'KB').replace(/\bBent-Over\b/gi, 'Bent').replace(/\bShoulder\b/gi, 'Shldr'));
     const exCap = list.length > 1 ? 3 : 7;
-    return `<button class="cw-cell${i === todayIdx ? ' today' : ''}" data-rday="${i}" aria-label="${DAYS_LONG[i]}: ${items.length ? items.map(x => esc(x.title)).join(', ') : 'rest day'}">
-      <span class="cw-save" role="button" tabindex="0" data-saveday="${i}" aria-label="Save or reuse ${DAYS_LONG[i]}'s routine"><svg class="ic" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z" fill="${getSavedDays().length || items.length ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span>
+    return `<div class="cw-wrap"><button class="cw-cell${i === todayIdx ? ' today' : ''}" data-rday="${i}">
+      <span class="sr-only">${DAYS_LONG[i]}: ${items.length ? items.map(x => esc(x.title)).join(', ') : 'rest day'}. </span>
       <span class="cw-dow">${i === todayIdx ? 'Today' : '&nbsp;'}</span><span class="cw-num">${d}</span>
       <span class="cw-counts">${items.length ? `${list.length ? `<span class="cw-count"><b class="num">${list.length}</b>${list.length === 1 ? 'session' : 'sessions'}</span>` : ''}${items.length - list.length ? `<span class="cw-count task"><b class="num">${items.length - list.length}</b>${items.length - list.length === 1 ? 'task' : 'tasks'}</span>` : ''}${m ? `<span class="cw-more num">${m} min</span>` : ''}` : '<span class="cw-rest">Rest</span>'}</span>
-      <span class="cw-load" style="--load:${Math.min(1, m / 120).toFixed(2)}"></span></button>`;
+      <span class="cw-load" style="--load:${Math.min(1, m / 120).toFixed(2)}"></span></button>
+      <button class="cw-save" type="button" data-saveday="${i}" aria-label="Save, copy or reuse ${DAYS_LONG[i]}'s routine"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z" fill="${items.length ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button></div>`;
   }).join('');
   $('#rw-stats').innerHTML = `<span><b>${n}</b>workouts</span>${tasks ? `<span><b>${tasks}</b>tasks</span>` : ''}<span><b>${7 - dw}</b>rest days</span><span><b>${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m</b>per week</span>`;
   if (cal.zoom) renderRoutineDay();
@@ -2107,6 +2108,10 @@ function openSaveDay(i) {
         const keep = t.slots.filter(x => !x.sid || findSession(x.sid));   // skip sessions you've since deleted
         setDaySlots(day, keep.map(x => ({ ...x })));
         closeSheets(); routineChanged(`${t.name} is now on ${DAYS_LONG[day]}`);
+      } else if (act === 'copy') {
+        const from = +id, src = editDays()[from].filter(x => !x.sid || findSession(x.sid));
+        setDaySlots(day, src.map(x => ({ ...x, task: x.task ? { ...x.task } : undefined })).map(x => (x.task ? x : { sid: x.sid, start: x.start })));
+        closeSheets(); routineChanged(`${DAYS_LONG[from]}'s routine copied onto ${DAYS_LONG[day]}`);
       } else if (act === 'del') {
         putSavedDays(getSavedDays().filter(x => x.id !== id)); renderSaveDay(day);
       }
@@ -2125,12 +2130,15 @@ function renderSaveDay(i) {
         <p class="hint" style="margin:0 0 8px">Save ${DAYS_LONG[i]}'s routine (${dayPlanSummary(slots)}) to reuse on any day.</p>
         <div class="row-2"><input class="input" id="tpl-name" maxlength="40" placeholder="${DAYS_LONG[i]} routine" aria-label="Name"><button class="btn btn-go" type="button" data-tpl="save">Save</button></div>
       </div>` : `<p class="hint" style="margin:0 0 10px">${DAYS_LONG[i]} is empty. Pick a saved day below to fill it.</p>`}
+    ${(() => { const others = WEEK_ORDER.filter(k => k !== i && editDays()[k].length);
+      return others.length ? `<h3 class="tpl-h">Copy another day onto ${DAYS_LONG[i]}</h3>
+      <div class="tpl-days">${others.map(k => `<button class="chip" type="button" data-tpl="copy" data-id="${k}" aria-label="Copy ${DAYS_LONG[k]}'s routine onto ${DAYS_LONG[i]}"><b>${DAYS_SHORT[k]}</b> ${editDays()[k].length}</button>`).join('')}</div>` : ''; })()}
     <h3 class="tpl-h">Use a saved day on ${DAYS_LONG[i]}</h3>
     ${saved.length ? `<ul class="tpl-list">${saved.map(t => `<li><div class="tpl-info"><b>${esc(t.name)}</b><span>${dayPlanSummary(t.slots)}</span></div>
         <button class="btn btn-secondary" type="button" data-tpl="use" data-id="${t.id}">Use</button>
         <button class="icon-btn" type="button" data-tpl="del" data-id="${t.id}" aria-label="Delete ${esc(t.name)}"><svg class="ic"><use href="#g-close"/></svg></button></li>`).join('')}</ul>`
       : '<p class="hint">No saved days yet. Save a day you like and it shows up here.</p>'}
-    ${saved.length && slots.length ? `<p class="hint" style="margin-top:8px">Using one replaces what's on ${DAYS_LONG[i]} now.</p>` : ''}`;
+    ${slots.length ? `<p class="hint" style="margin-top:8px">Copying a day or using a saved day replaces what's on ${DAYS_LONG[i]} now.</p>` : ''}`;
 }
 
 /** A free start time for one more workout on a day: after the last one, or 18:00 on an empty day. */
@@ -5166,6 +5174,13 @@ async function downloadAlarmSound() {
   finally { if (btn) { btn.disabled = false; btn.textContent = "Download your coach's alarm sound"; } }
 }
 
+/** Accessibility: segmented controls inside a tablist are tabs, and say which one is selected. */
+function syncTabRoles(root = document) {
+  root.querySelectorAll('[role="tablist"] > button, [role="tablist"] > .seg-btn').forEach(b => {
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', b.classList.contains('active') || b.getAttribute('aria-pressed') === 'true' ? 'true' : 'false');
+  });
+}
 function registerSW() {
   if (!('serviceWorker' in navigator)) return;
   const hadController = !!navigator.serviceWorker.controller;
@@ -5236,6 +5251,8 @@ async function init() {
   window.addEventListener('online', () => { syncPush(); prefetchAlarmClips(); });
   $('#btn-push')?.addEventListener('click', () => (profile.pushOn && Notification.permission === 'granted' ? disablePush() : enablePush()));
   registerSW();
+syncTabRoles();
+let tabRaf = 0; new MutationObserver(() => { if (!tabRaf) tabRaf = requestAnimationFrame(() => { tabRaf = 0; syncTabRoles(); }); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
   renderAll();
   startAuth();
   initVoice(audioCtx);
