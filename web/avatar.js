@@ -449,7 +449,9 @@ const SHADER_COMMON_F = /* glsl */`
     vec3 r1 = cross(sy, surfNorm), r2 = cross(surfNorm, sx);
     float det = dot(sx, r1) * faceDir;
     vec3 grad = sign(det) * (dHdxy.x * r1 + dHdxy.y * r2);
-    return normalize(abs(det) * surfNorm - grad);
+    vec3 n = abs(det) * surfNorm - grad;
+    // sliver triangles along the body's seams give det ≈ 0: keep the plain surface there (it was NaN → see-through dots)
+    return (abs(det) > 1e-14 && dot(n, n) > 1e-28) ? normalize(n) : surfNorm;
   }
 `;
 
@@ -469,7 +471,8 @@ function makeBodyMaterial(U) {
       .replace('#include <common>', `#include <common>\n${SHADER_COMMON_V}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
         float defK = uDefDepth * (1.0 - 0.75 * smoothstep(-0.0012, 0.0012, aCloth)); // fabric smooths the grooves
-        objectNormal = normalize(objectNormal + aDefG * defK);`)
+        vec3 dn = objectNormal + aDefG * defK;
+        objectNormal = dot(dn, objectNormal) > 0.2 ? normalize(dn) : objectNormal;   // never let a groove flip the surface`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         transformed += normal * dot(aReg, uTier);
         transformed -= normal * aDef * defK;
@@ -1906,6 +1909,13 @@ function bakeDefinition(mesh, g, n, part, def, defG, ao) {
     const dot = gx * N[o] + gy * N[o + 1] + gz * N[o + 2];
     defG[o] = gx - dot * N[o]; defG[o + 1] = gy - dot * N[o + 1]; defG[o + 2] = gz - dot * N[o + 2];
   }
+  // points almost on top of each other (the body's seams at the neck, shoulders and armpits) make the
+  // slope above explode, which turned the normal inside out and drew dark dots that looked like holes:
+  // cap every slope at what normal grooves reach
+  const mag = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const o = i * 3; mag[i] = Math.hypot(defG[o], defG[o + 1], defG[o + 2]); }
+  const cap = Math.max(1e-6, p95(mag));
+  for (let i = 0; i < n; i++) if (mag[i] > cap) { const k = cap / mag[i], o = i * 3; defG[o] *= k; defG[o + 1] *= k; defG[o + 2] *= k; }
 }
 
 /* ---------- hair, brows and beard for the realistic model ----------
