@@ -1,0 +1,39 @@
+name: Sign the Agōn Alarms Shortcut
+
+on:
+  push:
+    branches: [main]
+    paths: ['shortcut/**', '.github/workflows/shortcut.yml']
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  sign:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        run: cd shortcut && python3 make.py
+      - name: Sign (Apple's tool first, then the RoutineHub signing service)
+        run: |
+          cd shortcut
+          set +e
+          shortcuts sign --mode anyone --input "Agon Alarms.unsigned.shortcut" --output "Agon Alarms.shortcut" 2>&1 | tail -5
+          if [ ! -s "Agon Alarms.shortcut" ]; then
+            echo "Apple's signer unavailable here; trying HubSign"
+            curl -sS -f -X POST "https://hubsign.routinehub.services/sign" \
+              -F "shortcut=@Agon Alarms.unsigned.shortcut" -F "shortcutName=Agon Alarms" -o "Agon Alarms.shortcut"
+            echo "curl exit $?"
+          fi
+          ls -la
+          head -c 8 "Agon Alarms.shortcut" | xxd
+      - name: Publish next to the website
+        run: |
+          test -s "shortcut/Agon Alarms.shortcut"
+          cp "shortcut/Agon Alarms.shortcut" web/agon-alarms.shortcut
+          git config user.name "Agon bot"; git config user.email "bot@users.noreply.github.com"
+          git add web/agon-alarms.shortcut
+          git commit -m "Signed Agōn Alarms Shortcut" || echo "unchanged"
+          git push
