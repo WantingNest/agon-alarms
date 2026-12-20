@@ -2054,6 +2054,7 @@ function renderCalendar() {
     void short; const exAbbr = t => esc(t.replace(/\bDumbbells?\b/gi, 'DB').replace(/\bBarbell\b/gi, 'BB').replace(/\bKettlebells?\b/gi, 'KB').replace(/\bBent-Over\b/gi, 'Bent').replace(/\bShoulder\b/gi, 'Shldr'));
     const exCap = list.length > 1 ? 3 : 7;
     return `<button class="cw-cell${i === todayIdx ? ' today' : ''}" data-rday="${i}" aria-label="${DAYS_LONG[i]}: ${items.length ? items.map(x => esc(x.title)).join(', ') : 'rest day'}">
+      <span class="cw-save" role="button" tabindex="0" data-saveday="${i}" aria-label="Save or reuse ${DAYS_LONG[i]}'s routine"><svg class="ic" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z" fill="${getSavedDays().length || items.length ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span>
       <span class="cw-dow">${i === todayIdx ? 'Today' : '&nbsp;'}</span><span class="cw-num">${d}</span>
       <span class="cw-counts">${items.length ? `${list.length ? `<span class="cw-count"><b class="num">${list.length}</b>${list.length === 1 ? 'session' : 'sessions'}</span>` : ''}${items.length - list.length ? `<span class="cw-count task"><b class="num">${items.length - list.length}</b>${items.length - list.length === 1 ? 'task' : 'tasks'}</span>` : ''}${m ? `<span class="cw-more num">${m} min</span>` : ''}` : '<span class="cw-rest">Rest</span>'}</span>
       <span class="cw-load" style="--load:${Math.min(1, m / 120).toFixed(2)}"></span></button>`;
@@ -2077,6 +2078,61 @@ function setDaySlots(i, slots) {
   }
   saveRoutine({ ...R, on: true, activeId, days });
 }
+/* ---- Saved days: keep one day's routine (sessions + tasks with their times) and drop it onto any weekday ---- */
+const getSavedDays = () => store.get('agon_saved_days', []);
+const putSavedDays = list => store.set('agon_saved_days', list.slice(0, 40));
+function dayPlanSummary(slots) {
+  const items = slots.map(x => (x.task ? x.task.name : (findSession(x.sid) || { w: { session_title: 'Session' } }).w.session_title));
+  return `${slots.length} item${slots.length === 1 ? '' : 's'}${slots.length ? ` · from ${fmtHM(slots[0].start)}` : ''} · ${esc(items.slice(0, 3).join(', '))}${items.length > 3 ? '…' : ''}`;
+}
+function openSaveDay(i) {
+  let el = $('#day-tpl');
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'sheet palette'; el.id = 'day-tpl'; el.inert = true;
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'day-tpl-title');
+    document.body.appendChild(el);
+    el.addEventListener('click', e => {
+      if (e.target.closest('[data-close]')) return closeSheets();
+      const b = e.target.closest('[data-tpl]'); if (!b) return;
+      const day = +el.dataset.day, act = b.dataset.tpl, id = b.dataset.id;
+      if (act === 'save') {
+        const slots = editDays()[day];
+        if (!slots.length) return toast(`${DAYS_LONG[day]} is empty: add something first`);
+        const name = ($('#tpl-name').value.trim() || `${DAYS_LONG[day]} routine`).slice(0, 40);
+        putSavedDays([{ id: uid(), name, slots: slots.map(x => ({ ...x })), ts: Date.now() }, ...getSavedDays()]);
+        toast(`Saved “${name}”`); renderSaveDay(day);
+      } else if (act === 'use') {
+        const t = getSavedDays().find(x => x.id === id); if (!t) return;
+        const keep = t.slots.filter(x => !x.sid || findSession(x.sid));   // skip sessions you've since deleted
+        setDaySlots(day, keep.map(x => ({ ...x })));
+        closeSheets(); routineChanged(`${t.name} is now on ${DAYS_LONG[day]}`);
+      } else if (act === 'del') {
+        putSavedDays(getSavedDays().filter(x => x.id !== id)); renderSaveDay(day);
+      }
+    });
+  }
+  renderSaveDay(i);
+  openSheet('#day-tpl');
+}
+function renderSaveDay(i) {
+  const el = $('#day-tpl'); el.dataset.day = i;
+  const slots = editDays()[i], saved = getSavedDays();
+  el.innerHTML = `<div class="grabber"></div>
+    <div class="sheet-head"><div><span class="label">Saved days</span><h2 id="day-tpl-title">${DAYS_LONG[i]}</h2></div>
+      <button class="icon-btn" data-close aria-label="Close"><svg class="ic"><use href="#g-close"/></svg></button></div>
+    ${slots.length ? `<div class="tpl-save">
+        <p class="hint" style="margin:0 0 8px">Save ${DAYS_LONG[i]}'s routine (${dayPlanSummary(slots)}) to reuse on any day.</p>
+        <div class="row-2"><input class="input" id="tpl-name" maxlength="40" placeholder="${DAYS_LONG[i]} routine" aria-label="Name"><button class="btn btn-go" type="button" data-tpl="save">Save</button></div>
+      </div>` : `<p class="hint" style="margin:0 0 10px">${DAYS_LONG[i]} is empty. Pick a saved day below to fill it.</p>`}
+    <h3 class="tpl-h">Use a saved day on ${DAYS_LONG[i]}</h3>
+    ${saved.length ? `<ul class="tpl-list">${saved.map(t => `<li><div class="tpl-info"><b>${esc(t.name)}</b><span>${dayPlanSummary(t.slots)}</span></div>
+        <button class="btn btn-secondary" type="button" data-tpl="use" data-id="${t.id}">Use</button>
+        <button class="icon-btn" type="button" data-tpl="del" data-id="${t.id}" aria-label="Delete ${esc(t.name)}"><svg class="ic"><use href="#g-close"/></svg></button></li>`).join('')}</ul>`
+      : '<p class="hint">No saved days yet. Save a day you like and it shows up here.</p>'}
+    ${saved.length && slots.length ? `<p class="hint" style="margin-top:8px">Using one replaces what's on ${DAYS_LONG[i]} now.</p>` : ''}`;
+}
+
 /** A free start time for one more workout on a day: after the last one, or 18:00 on an empty day. */
 function nextFreeStart(slots) {
   if (!slots.length) return 18 * 60;
@@ -2383,7 +2439,7 @@ function zoomOutOfDay() {
 function scrollCalendarToNow() { /* the weekly routine has no clock grid */ }
 
 function bindCalendar() {
-  $('#rw-days').addEventListener('click', e => { if ($('#rw-days').dataset.justDragged) return; const b = e.target.closest('[data-rday]'); if (b && !cal.zoom) zoomIntoDay(b, +b.dataset.rday); });
+  $('#rw-days').addEventListener('click', e => { const sv = e.target.closest('[data-saveday]'); if (sv) { e.stopPropagation(); e.preventDefault(); openSaveDay(+sv.dataset.saveday); return; } if ($('#rw-days').dataset.justDragged) return; const b = e.target.closest('[data-rday]'); if (b && !cal.zoom) zoomIntoDay(b, +b.dataset.rday); });
   bindTimelineDrag();
   bindWeekDrag();
   $('#rd-back').addEventListener('click', zoomOutOfDay);
