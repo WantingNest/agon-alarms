@@ -1636,7 +1636,7 @@ body { padding-top: 0; }
 .edge-guard { position: fixed; left: 0; right: 0; bottom: 0; height: calc(14px + var(--safe-b)); z-index: 30; touch-action: none; background: transparent; }
 @media not all and (display-mode: standalone) { .edge-guard { display: none; } }
 /* saved days: corner button on each weekday + the sheet */
-.cw-save { position: absolute; bottom: 4px; right: 50%; transform: translateX(50%); width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); z-index: 2; }
+.cw-save { position: absolute; bottom: 8px; right: 2px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); z-index: 2; }
 .cw-save .ic { width: 14px; height: 14px; }
 .cw-save:active { background: var(--surface-3); color: var(--accent); }
 .cw-cell.today .cw-save { color: var(--accent); }
