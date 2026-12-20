@@ -1762,3 +1762,5 @@ body { background-size: 40px 40px; }
 h1, h2 { font-weight: 650; letter-spacing: -.04em; }
 h3 { font-weight: 600; }
 .label { color: var(--faint); }
+/* no corner tick marks inside panels */
+.card { background: var(--surface) !important; }
