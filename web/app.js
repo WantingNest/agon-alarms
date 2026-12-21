@@ -5118,6 +5118,11 @@ function weekClockItems() {
   });
   return [...map.values()].sort((a, b) => a.at - b.at).slice(0, 60);
 }
+/** Home-screen app → hand the download to real Safari (it has the downloads list); already in a browser → plain link. */
+function shortcutLink() {
+  const url = new URL('./AgonWeekly.shortcut', location.href).href;
+  return navigator.standalone && url.startsWith('https:') ? `x-safari-${url}` : url;
+}
 /** Weekday sets the Shortcut knows; anything else is split into these (Mon+Tue → mon, tue). */
 function dayCodes(days) {
   let left = new Set(days.map(d => d.slice(0, 3).toLowerCase())); const out = [];
@@ -5155,8 +5160,10 @@ function openClockSheet() {
     <p class="hint" style="margin:0 0 10px">Clock alarms ring even on silent and with Agōn closed.</p>
     ${list}
     ${ios ? `<ol class="clk-steps">
-        <li><span class="aa-n">1</span><div><b>First time only:</b> get the Shortcut, then tap <b>Add Shortcut</b>.
-          <a class="btn btn-secondary btn-block" style="margin-top:8px" href="./AgonWeekly.shortcut" target="_blank" rel="noopener">Get the Agōn Alarms Shortcut</a></div></li>
+        <li><span class="aa-n">1</span><div><b>First time only:</b> add the Shortcut. No Files app needed.
+          <a class="btn btn-secondary btn-block" style="margin-top:8px" href="${shortcutLink()}">Get the Shortcut in Safari</a>
+          <span class="hint" style="display:block;margin-top:8px">In Safari: tap <b>Download</b>, tap the <b>download arrow</b> by the address bar, tap <b>AgonWeekly</b>, then <b>Add Shortcut</b>.</span>
+          <a class="hint" style="display:block;padding:8px 0 2px;text-decoration:underline" href="./AgonWeekly.shortcut" target="_blank" rel="noopener">Safari didn't open? Use this link</a></div></li>
         <li><span class="aa-n">2</span><div>Come back here and tap <b>Set my weekly alarms</b>. Tap <b>Allow</b> when iPhone asks.
           ${week.length ? `<a class="btn btn-go btn-block" style="margin-top:8px" href="${iosShortcutUrl(week)}" data-weekset>Set my weekly alarms (${week.length})</a>` : '<span class="hint">Your weekly routine is empty.</span>'}</div></li>
       </ol>
