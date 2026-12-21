@@ -23,68 +23,127 @@
   @font-face { font-family: "Geist"; src: url("fonts/Geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
   @font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
   html { background: #000; }
-  #boot { --s: min(46vw, 30vh, 230px); position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; background: #000; color: #EDEFF2; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    font-family: "Geist", system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #boot { --s: min(100vw, 62vh, 520px); --w: min(82vw, 440px); position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; background: #000; color: #D5D8DD; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: "Geist Mono", ui-monospace, monospace; touch-action: none; user-select: none; -webkit-user-select: none; }
   #boot > * { position: relative; }
-  #boot .bl-lamp { position: absolute; left: 50%; top: 50%; width: calc(var(--s)*3.4); height: calc(var(--s)*3.4); margin: calc(var(--s)*-2.1) 0 0 calc(var(--s)*-1.7);
-    background: radial-gradient(50% 50% at 50% 50%, rgba(255,122,26,.15), rgba(255,122,26,.045) 42%, transparent 70%); animation: bl-breathe 4s ease-in-out infinite; }
-  #boot .bl-logo { width: var(--s); height: var(--s); }
-  #boot .bl-logo > * { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  /* a faint light always circling the track, so it never looks frozen */
-  #boot .bl-orbit { border-radius: 50%; background: conic-gradient(from 0deg, transparent 62%, rgba(255,190,140,.5) 97%, transparent);
-    -webkit-mask: radial-gradient(closest-side, transparent 68.6%, #000 69.2% 99.2%, transparent 100%); mask: radial-gradient(closest-side, transparent 68.6%, #000 69.2% 99.2%, transparent 100%); animation: bl-spin 2.2s linear infinite; opacity: .55; }
-  #boot .bl-glow { filter: blur(calc(var(--s)*.075)); opacity: .62; }
-  #boot .bl-core { transform-box: fill-box; transform-origin: center; animation: bl-core 2s ease-in-out infinite; }
-  #boot .bl-name { margin-top: calc(var(--s)*.24); font-size: 30px; line-height: 1.1; font-weight: 600; letter-spacing: -.03em; }
-  #boot .bl-row { display: flex; gap: 10px; margin-top: 12px; font: 500 13px/1.3 "Geist Mono", ui-monospace, monospace; color: #A3A9B3; font-variant-numeric: tabular-nums; }
-  #boot .bl-row b { font-weight: 500; color: #FF9A4D; min-width: 4ch; text-align: left; }
-  #boot .bl-skip { position: absolute; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid #2e2e2e; background: #0a0a0a; color: #EDEFF2; font: 500 14px "Geist", system-ui, sans-serif; cursor: pointer; }
+  #boot .bl-grid { position: absolute; inset: 0; background: linear-gradient(#ffffff0b 1px, transparent 1px) 50% 50%/32px 32px, linear-gradient(90deg, #ffffff0b 1px, transparent 1px) 50% 50%/32px 32px;
+    -webkit-mask: radial-gradient(70% 45% at 50% 46%, #000, transparent); mask: radial-gradient(70% 45% at 50% 46%, #000, transparent); }
+  #boot .bl-stage { width: var(--s); height: var(--s); flex: none; }
+  #boot .bl-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #boot .bl-flow { left: 50%; width: calc(var(--s)*2.4); margin-left: calc(var(--s)*-1.2); right: auto; }
+  #boot .bl-flow .p { stroke-dasharray: 9 91; animation: bl-flow var(--t) linear var(--d) infinite; }
+  #boot .bl-cw { animation: bl-spin 46s linear infinite; } #boot .bl-ccw { animation: bl-spin 30s linear infinite reverse; } #boot .bl-scan { animation: bl-spin 3.4s linear infinite; }
+  #boot .bl-plan, #boot .bl-cw, #boot .bl-ccw, #boot .bl-scan, #boot .bl-flow, #boot .bl-tool { transition: opacity .35s; }
+  #boot .bl-final { opacity: 0; transition: opacity .3s; }
+  #boot text { paint-order: stroke; stroke: #000; stroke-width: 9px; font: 500 18.5px "Geist Mono", ui-monospace, monospace; fill: #A9AEB6; }
+  #boot .bl-prog { width: var(--w); margin-top: min(3vh, 26px); }
+  #boot .bl-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; line-height: 1.3; font-weight: 500; color: #A3A9B3; font-variant-numeric: tabular-nums; }
+  #boot .bl-row b { font-weight: 600; font-size: 15px; color: #FF8A3D; }
+  #boot .bl-bar { position: relative; height: 14px; margin-top: 10px; border: 1px solid #34302d; background: #060606; padding: 2px; }
+  #boot .bl-bar::before, #boot .bl-bar::after { content: ''; position: absolute; top: -5px; bottom: -5px; width: 1px; background: #6a5a4e; } #boot .bl-bar::before { left: -5px; } #boot .bl-bar::after { right: -5px; }
+  #boot .bl-bar i { display: block; height: 100%; clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0);
+    background: repeating-linear-gradient(115deg, transparent 0 7px, #060606 7px 9px), linear-gradient(180deg, #ffffff30, transparent 45%, #0006), linear-gradient(90deg, #4a1c03, #a84306 55%, #ff7a1a); }
+  #boot .bl-tip { position: absolute; top: -7px; bottom: -7px; left: calc(2px + (100% - 4px)*var(--k, 0)); width: 2px; margin-left: -1px; background: #ffd9b8; box-shadow: 0 0 10px 1px #ff7a1a, 0 0 26px 3px #ff7a1a66; }
+  #boot .bl-sub { position: relative; height: 3px; margin-top: 5px; background: #141210; overflow: hidden; }
+  #boot .bl-sub::before { content: ''; position: absolute; inset: 0; background: #6b2c06; clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0); }
+  #boot .bl-sub::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 26%; background: linear-gradient(90deg, transparent, #ff9a4d, transparent); animation: bl-sheen 1.7s linear infinite; }
+  #boot .bl-tk { height: 7px; margin-top: 5px; background: repeating-linear-gradient(90deg, #ffffff30 0 1px, transparent 1px calc((100% - 1px)/40)); -webkit-mask: linear-gradient(#000, transparent); mask: linear-gradient(#000, transparent); }
+  #boot .bl-skip { position: absolute; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid #2e2e2e; background: #0a0a0a; color: #EDEFF2; font: 500 14px "Geist", system-ui, sans-serif; cursor: pointer; }
   #boot .bl-skip[hidden] { display: none; }
-  /* finished: the logo pulses once, then opens up into the app */
-  #boot.go { pointer-events: none; animation: bl-out .42s ease-in .5s forwards; }
-  #boot.go .bl-logo { animation: bl-open .92s cubic-bezier(.6,0,.2,1) forwards; }
-  #boot.go .bl-orbit { opacity: 0; }
-  #boot.go .bl-name, #boot.go .bl-row { opacity: 0; transition: opacity .3s; }
-  @keyframes bl-breathe { 50% { opacity: .65; transform: scale(1.07); } }
+  /* forged: the drawing falls away, the finished logo remains, then opens into the app */
+  #boot.set .bl-final { opacity: 1; }
+  #boot.set .bl-plan, #boot.set .bl-cw, #boot.set .bl-ccw, #boot.set .bl-scan, #boot.set .bl-flow, #boot.set .bl-tool { opacity: 0; }
+  #boot.go { pointer-events: none; animation: bl-out .42s ease-in .46s forwards; }
+  #boot.go .bl-stage { animation: bl-open .9s cubic-bezier(.6,0,.2,1) forwards; }
+  #boot.go .bl-prog { opacity: 0; transition: opacity .25s; }
   @keyframes bl-spin { to { transform: rotate(1turn); } }
-  @keyframes bl-core { 50% { transform: scale(1.22); } }
-  @keyframes bl-open { 30% { transform: scale(.93); } to { transform: scale(3.4); } }
+  @keyframes bl-flow { from { stroke-dashoffset: 9; } to { stroke-dashoffset: -100; } }
+  @keyframes bl-sheen { from { transform: translateX(-100%); } to { transform: translateX(385%); } }
+  @keyframes bl-open { 28% { transform: scale(.95); } to { transform: scale(3); } }
   @keyframes bl-out { to { opacity: 0; } }
-  @media (max-height: 480px) { #boot .bl-name { font-size: 24px; margin-top: 16px; } }
-  @media (prefers-reduced-motion: reduce) { #boot *, #boot.go .bl-logo { animation: none !important; } #boot .bl-orbit { display: none; } }
+  @media (max-height: 480px) { #boot { --s: 66vh; } #boot .bl-tk { display: none; } #boot .bl-prog { margin-top: 0; } }
+  @media (prefers-reduced-motion: reduce) { #boot *, #boot *::before, #boot *::after { animation: none !important; } #boot .bl-scan, #boot canvas { display: none; } }
   </style>
   <noscript><style>#boot { display: none; }</style></noscript>
   <script type="module" src="app.js"></script>
 </head>
 <body>
-<!-- LOADING SCREEN: the Agōn ring draws itself as the app downloads. window.__boot is fed by app.js and avatar.js. -->
+<!-- LOADING SCREEN: the Agōn logo is forged from its own blueprint as the app downloads. window.__boot is fed by app.js and avatar.js. -->
 <div id="boot" role="progressbar" aria-label="Loading Agōn" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-  <div class="bl-lamp"></div>
-  <div class="bl-logo" aria-hidden="true">
-    <!-- same geometry as the logo (24-unit grid), cropped to the ring -->
-    <svg class="bl-glow" viewBox="3.7 3.7 16.6 16.6"><path class="bl-arc" pathLength="100" d="M16.95 7.05A7 7 0 1 1 9.6 5.42" fill="none" stroke="#FF6A0A" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="12" r="1.35" fill="#FF5722"/></svg>
-    <svg viewBox="3.7 3.7 16.6 16.6"><circle cx="12" cy="12" r="7" fill="none" stroke="#0E0F11" stroke-width="2.6"/><circle cx="12" cy="12" r="8.3" fill="none" stroke="#fff" stroke-opacity=".13" stroke-width=".05"/><circle cx="12" cy="12" r="5.7" fill="none" stroke="#fff" stroke-opacity=".09" stroke-width=".05"/></svg>
-    <div class="bl-orbit"></div>
-    <svg viewBox="3.7 3.7 16.6 16.6">
-      <defs><linearGradient id="bl-g" x1="6" y1="5" x2="18" y2="19" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFC08A"/><stop offset=".38" stop-color="#FF7A1A"/><stop offset="1" stop-color="#D94F00"/></linearGradient>
-        <linearGradient id="bl-h" x1="8" y1="4" x2="14" y2="20" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".45" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-        <radialGradient id="bl-d" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#FFC9A0"/><stop offset=".4" stop-color="#FF7A1A"/><stop offset="1" stop-color="#E04A00"/></radialGradient></defs>
-      <path class="bl-arc" pathLength="100" d="M16.95 7.05A7 7 0 1 1 9.6 5.42" fill="none" stroke="url(#bl-g)" stroke-width="2.6" stroke-linecap="round"/>
-      <path class="bl-arc" pathLength="100" d="M17.72 6.28A8.09 8.09 0 1 1 9.23 4.4" fill="none" stroke="url(#bl-h)" stroke-width=".09" stroke-linecap="round"/>
-      <circle cx="12" cy="12" r="3.3" fill="none" stroke="#FF7A1A" stroke-opacity=".45" stroke-width="1.3"/>
-      <circle class="bl-core" cx="12" cy="12" r="1.35" fill="url(#bl-d)"/>
+  <div class="bl-grid"></div>
+  <div class="bl-stage" aria-hidden="true">
+    <svg class="bl-flow" viewBox="-816 -340 1632 680" fill="none"><path d="M-820 -190H-480C-400 -190 -400 -64 -284 -64" stroke="#FF7A1A" stroke-opacity=".16" stroke-width="1.4"/><path class="p" pathLength="100" d="M-820 -190H-480C-400 -190 -400 -64 -284 -64" stroke="#FFB27A" stroke-width="2.6" stroke-linecap="round" style="--t:4.2s;--d:-0s"/><path d="M-820 -32H-520C-440 -32 -440 24 -288 24" stroke="#FF7A1A" stroke-opacity=".16" stroke-width="1.4"/><path class="p" pathLength="100" d="M-820 -32H-520C-440 -32 -440 24 -288 24" stroke="#FFB27A" stroke-width="2.6" stroke-linecap="round" style="--t:3.1s;--d:-0.7s"/><path d="M-820 164H-440C-370 164 -360 100 -272 100" stroke="#FF7A1A" stroke-opacity=".16" stroke-width="1.4"/><path class="p" pathLength="100" d="M-820 164H-440C-370 164 -360 100 -272 100" stroke="#FFB27A" stroke-width="2.6" stroke-linecap="round" style="--t:3.7s;--d:-1.5s"/><path d="M820 -128H500C420 -128 400 -40 288 -40" stroke="#FF7A1A" stroke-opacity=".16" stroke-width="1.4"/><path class="p" pathLength="100" d="M820 -128H500C420 -128 400 -40 288 -40" stroke="#FFB27A" stroke-width="2.6" stroke-linecap="round" style="--t:3.5s;--d:-0.4s"/><path d="M820 44H540C460 44 440 80 280 80" stroke="#FF7A1A" stroke-opacity=".16" stroke-width="1.4"/><path class="p" pathLength="100" d="M820 44H540C460 44 440 80 280 80" stroke="#FFB27A" stroke-width="2.6" stroke-linecap="round" style="--t:4.4s;--d:-1.1s"/><path d="M820 220H440C360 220 340 148 248 148" stroke="#FF7A1A" stroke-opacity=".16" stroke-width="1.4"/><path class="p" pathLength="100" d="M820 220H440C360 220 340 148 248 148" stroke="#FFB27A" stroke-width="2.6" stroke-linecap="round" style="--t:3.2s;--d:-2s"/></svg>
+    <svg class="bl-cw" viewBox="-340 -340 680 680" fill="none"><path d="M262 0L281 0M261.84 9.14L270.84 9.46M261.36 18.28L270.34 18.9M260.56 27.38L269.52 28.32M259.46 36.46L268.36 37.72M258.02 45.5L266.88 47.06M256.28 54.48L265.08 56.34M254.22 63.38L262.96 65.56M251.86 72.22L260.5 74.7M249.18 80.96L257.74 83.74M246.2 89.6L254.66 92.68M242.92 98.14L251.26 101.52M239.34 106.56L247.58 110.22M235.48 114.86L243.58 118.8M231.34 123L239.28 127.22M226.9 131L243.36 140.5M222.18 138.84L229.82 143.6M217.2 146.5L224.66 151.54M211.96 154L219.24 159.28M206.46 161.3L213.56 166.84M200.7 168.42L207.6 174.2M194.7 175.32L201.4 181.34M188.46 182L194.94 188.26M182 188.46L188.26 194.94M175.32 194.7L181.34 201.4M168.42 200.7L174.2 207.6M161.3 206.46L166.84 213.56M154 211.96L159.28 219.24M146.5 217.2L151.54 224.66M138.84 222.18L143.6 229.82M131 226.9L140.5 243.36M123 231.34L127.22 239.28M114.86 235.48L118.8 243.58M106.56 239.34L110.22 247.58M98.14 242.92L101.52 251.26M89.6 246.2L92.68 254.66M80.96 249.18L83.74 257.74M72.22 251.86L74.7 260.5M63.38 254.22L65.56 262.96M54.48 256.28L56.34 265.08M45.5 258.02L47.06 266.88M36.46 259.46L37.72 268.36M27.38 260.56L28.32 269.52M18.28 261.36L18.9 270.34M9.14 261.84L9.46 270.84M0 262L0 281M-9.14 261.84L-9.46 270.84M-18.28 261.36L-18.9 270.34M-27.38 260.56L-28.32 269.52M-36.46 259.46L-37.72 268.36M-45.5 258.02L-47.06 266.88M-54.48 256.28L-56.34 265.08M-63.38 254.22L-65.56 262.96M-72.22 251.86L-74.7 260.5M-80.96 249.18L-83.74 257.74M-89.6 246.2L-92.68 254.66M-98.14 242.92L-101.52 251.26M-106.56 239.34L-110.22 247.58M-114.86 235.48L-118.8 243.58M-123 231.34L-127.22 239.28M-131 226.9L-140.5 243.36M-138.84 222.18L-143.6 229.82M-146.5 217.2L-151.54 224.66M-154 211.96L-159.28 219.24M-161.3 206.46L-166.84 213.56M-168.42 200.7L-174.2 207.6M-175.32 194.7L-181.34 201.4M-182 188.46L-188.26 194.94M-188.46 182L-194.94 188.26M-194.7 175.32L-201.4 181.34M-200.7 168.42L-207.6 174.2M-206.46 161.3L-213.56 166.84M-211.96 154L-219.24 159.28M-217.2 146.5L-224.66 151.54M-222.18 138.84L-229.82 143.6M-226.9 131L-243.36 140.5M-231.34 123L-239.28 127.22M-235.48 114.86L-243.58 118.8M-239.34 106.56L-247.58 110.22M-242.92 98.14L-251.26 101.52M-246.2 89.6L-254.66 92.68M-249.18 80.96L-257.74 83.74M-251.86 72.22L-260.5 74.7M-254.22 63.38L-262.96 65.56M-256.28 54.48L-265.08 56.34M-258.02 45.5L-266.88 47.06M-259.46 36.46L-268.36 37.72M-260.56 27.38L-269.52 28.32M-261.36 18.28L-270.34 18.9M-261.84 9.14L-270.84 9.46M-262 0L-281 0M-261.84 -9.14L-270.84 -9.46M-261.36 -18.28L-270.34 -18.9M-260.56 -27.38L-269.52 -28.32M-259.46 -36.46L-268.36 -37.72M-258.02 -45.5L-266.88 -47.06M-256.28 -54.48L-265.08 -56.34M-254.22 -63.38L-262.96 -65.56M-251.86 -72.22L-260.5 -74.7M-249.18 -80.96L-257.74 -83.74M-246.2 -89.6L-254.66 -92.68M-242.92 -98.14L-251.26 -101.52M-239.34 -106.56L-247.58 -110.22M-235.48 -114.86L-243.58 -118.8M-231.34 -123L-239.28 -127.22M-226.9 -131L-243.36 -140.5M-222.18 -138.84L-229.82 -143.6M-217.2 -146.5L-224.66 -151.54M-211.96 -154L-219.24 -159.28M-206.46 -161.3L-213.56 -166.84M-200.7 -168.42L-207.6 -174.2M-194.7 -175.32L-201.4 -181.34M-188.46 -182L-194.94 -188.26M-182 -188.46L-188.26 -194.94M-175.32 -194.7L-181.34 -201.4M-168.42 -200.7L-174.2 -207.6M-161.3 -206.46L-166.84 -213.56M-154 -211.96L-159.28 -219.24M-146.5 -217.2L-151.54 -224.66M-138.84 -222.18L-143.6 -229.82M-131 -226.9L-140.5 -243.36M-123 -231.34L-127.22 -239.28M-114.86 -235.48L-118.8 -243.58M-106.56 -239.34L-110.22 -247.58M-98.14 -242.92L-101.52 -251.26M-89.6 -246.2L-92.68 -254.66M-80.96 -249.18L-83.74 -257.74M-72.22 -251.86L-74.7 -260.5M-63.38 -254.22L-65.56 -262.96M-54.48 -256.28L-56.34 -265.08M-45.5 -258.02L-47.06 -266.88M-36.46 -259.46L-37.72 -268.36M-27.38 -260.56L-28.32 -269.52M-18.28 -261.36L-18.9 -270.34M-9.14 -261.84L-9.46 -270.84M-0 -262L-0 -281M9.14 -261.84L9.46 -270.84M18.28 -261.36L18.9 -270.34M27.38 -260.56L28.32 -269.52M36.46 -259.46L37.72 -268.36M45.5 -258.02L47.06 -266.88M54.48 -256.28L56.34 -265.08M63.38 -254.22L65.56 -262.96M72.22 -251.86L74.7 -260.5M80.96 -249.18L83.74 -257.74M89.6 -246.2L92.68 -254.66M98.14 -242.92L101.52 -251.26M106.56 -239.34L110.22 -247.58M114.86 -235.48L118.8 -243.58M123 -231.34L127.22 -239.28M131 -226.9L140.5 -243.36M138.84 -222.18L143.6 -229.82M146.5 -217.2L151.54 -224.66M154 -211.96L159.28 -219.24M161.3 -206.46L166.84 -213.56M168.42 -200.7L174.2 -207.6M175.32 -194.7L181.34 -201.4M182 -188.46L188.26 -194.94M188.46 -182L194.94 -188.26M194.7 -175.32L201.4 -181.34M200.7 -168.42L207.6 -174.2M206.46 -161.3L213.56 -166.84M211.96 -154L219.24 -159.28M217.2 -146.5L224.66 -151.54M222.18 -138.84L229.82 -143.6M226.9 -131L243.36 -140.5M231.34 -123L239.28 -127.22M235.48 -114.86L243.58 -118.8M239.34 -106.56L247.58 -110.22M242.92 -98.14L251.26 -101.52M246.2 -89.6L254.66 -92.68M249.18 -80.96L257.74 -83.74M251.86 -72.22L260.5 -74.7M254.22 -63.38L262.96 -65.56M256.28 -54.48L265.08 -56.34M258.02 -45.5L266.88 -47.06M259.46 -36.46L268.36 -37.72M260.56 -27.38L269.52 -28.32M261.36 -18.28L270.34 -18.9M261.84 -9.14L270.84 -9.46" stroke="#C9CDD3" stroke-width="1" stroke-opacity="0.4"/><path d="M292 0A292 292 0 0 1 154.74 247.64" stroke="#C9CDD3" stroke-width="1.4" stroke-opacity="0.32"/><path d="M-146 252.88A292 292 0 0 1 -230.1 179.78" stroke="#C9CDD3" stroke-width="1.4" stroke-opacity="0.32"/><path d="M-274.4 -99.86A292 292 0 0 1 128 -262.44" stroke="#C9CDD3" stroke-width="1.4" stroke-opacity="0.32"/></svg>
+    <svg class="bl-ccw" viewBox="-340 -340 680 680" fill="none"><path d="M248.18 43.76A252 252 0 0 1 161.98 193.04" stroke="#FF7A1A" stroke-width="6" stroke-opacity="0.17"/><path d="M-21.96 251.04A252 252 0 0 1 -82.04 238.28" stroke="#FF7A1A" stroke-width="6" stroke-opacity="0.17"/><path d="M-248.18 43.76A252 252 0 0 1 -126 -218.24" stroke="#FF7A1A" stroke-width="6" stroke-opacity="0.17"/><path d="M86.18 -236.8A252 252 0 0 1 193.04 -161.98" stroke="#FF7A1A" stroke-width="6" stroke-opacity="0.17"/><path d="M237.48 199.26A310 310 0 0 1 106.02 291.3" stroke="#FF7A1A" stroke-width="2.4" stroke-opacity="0.4"/><path d="M-291.3 106.02A310 310 0 0 1 -182.22 -250.8" stroke="#FF7A1A" stroke-width="2.4" stroke-opacity="0.4"/><path d="M155 -268.46A310 310 0 0 1 207.44 -230.38" stroke="#FF7A1A" stroke-width="2.4" stroke-opacity="0.4"/></svg>
+    <svg class="bl-plan" viewBox="-340 -340 680 680" fill="none"><path class="bl-d" data-a="0" data-b="9" pathLength="100" d="M0 0H324M0 0H-324" stroke="#C9CDD3" stroke-width="0.9" stroke-opacity="0.42"/><path class="bl-d" data-a="2" data-b="11" pathLength="100" d="M0 0V-324M0 0V324" stroke="#C9CDD3" stroke-width="0.9" stroke-opacity="0.42"/><path class="bl-d" data-a="6" data-b="18" pathLength="100" d="M0 -79A79 79 0 1 1 -0.02 -79" stroke="#C9CDD3" stroke-width="1" stroke-opacity="0.5"/><path class="bl-d" data-a="8" data-b="20" pathLength="100" d="M0 -53A53 53 0 1 1 -0.02 -53" stroke="#C9CDD3" stroke-width="1" stroke-opacity="0.5"/><path class="bl-d" data-a="10" data-b="25" pathLength="100" d="M0 -114A114 114 0 1 1 -0.02 -114" stroke="#C9CDD3" stroke-width="1.1" stroke-opacity="0.6"/><path class="bl-d" data-a="13" data-b="30" pathLength="100" d="M0 -166A166 166 0 1 1 -0.02 -166" stroke="#C9CDD3" stroke-width="1.1" stroke-opacity="0.6"/><path class="bl-d" data-a="18" data-b="30" pathLength="100" d="M0 -0L217.78 -217.78" stroke="#FF7A1A" stroke-width="1" stroke-opacity="0.75"/><path class="bl-d" data-a="21" data-b="33" pathLength="100" d="M-0 -0L-105.54 -289.36" stroke="#FF7A1A" stroke-width="1" stroke-opacity="0.75"/><path class="bl-d" data-a="20" data-b="46" pathLength="100" d="M0 -230H100A130 130 0 0 1 230 -100V100A130 130 0 0 1 100 230H-100A130 130 0 0 1 -230 100V-100A130 130 0 0 1 -100 -230Z" stroke="#C9CDD3" stroke-width="1" stroke-opacity="0.4"/><path class="bl-d" data-a="26" data-b="40" pathLength="100" d="M-166 -260V260M166 -260V260" stroke="#C9CDD3" stroke-width="0.7" stroke-opacity="0.28"/><path class="bl-d" data-a="29" data-b="43" pathLength="100" d="M-260 -166H260M-260 166H260" stroke="#C9CDD3" stroke-width="0.7" stroke-opacity="0.28"/><path class="bl-d" data-a="30" data-b="52" pathLength="100" d="M141.42 -141.42A200 200 0 1 1 -68.54 -187.9" stroke="#FF7A1A" stroke-width="1.2" stroke-opacity="0.6"/><g class="bl-f" data-a="24"><path d="M159.2 0h13.6M166 -6.8v13.6" stroke="#C9CDD3" stroke-width="1.4" stroke-opacity=".9"/></g><g class="bl-f" data-a="26"><path d="M-6.8 166h13.6M0 159.2v13.6" stroke="#C9CDD3" stroke-width="1.4" stroke-opacity=".9"/></g><g class="bl-f" data-a="28"><path d="M-172.8 0h13.6M-166 -6.8v13.6" stroke="#C9CDD3" stroke-width="1.4" stroke-opacity=".9"/></g><g class="bl-f" data-a="30"><path d="M-6.8 -166h13.6M-0 -172.8v13.6" stroke="#C9CDD3" stroke-width="1.4" stroke-opacity=".9"/></g><g class="bl-f" data-a="32"><path d="M92.2 -99h13.6M99 -105.8v13.6" stroke="#FF7A1A" stroke-width="1.4" stroke-opacity=".9"/></g><g class="bl-f" data-a="34"><path d="M-54.8 -131.6h13.6M-48 -138.4v13.6" stroke="#FF7A1A" stroke-width="1.4" stroke-opacity=".9"/></g><g class="bl-f" data-a="36"><path d="M107.2 0h13.6M114 -6.8v13.6" stroke="#C9CDD3" stroke-width="1.4" stroke-opacity=".9"/></g><g class="bl-f" data-a="38"><path d="M-120.8 0h13.6M-114 -6.8v13.6" stroke="#C9CDD3" stroke-width="1.4" stroke-opacity=".9"/></g><g class="bl-f" data-a="40"><path d="M223.2 0h13.6M230 -6.8v13.6" stroke="#C9CDD3" stroke-width="1.4" stroke-opacity=".9"/></g><g class="bl-f" data-a="42"><path d="M-236.8 0h13.6M-230 -6.8v13.6" stroke="#C9CDD3" stroke-width="1.4" stroke-opacity=".9"/></g><g class="bl-f" data-a="44"><path d="M-6.8 230h13.6M0 223.2v13.6" stroke="#C9CDD3" stroke-width="1.4" stroke-opacity=".9"/></g><g class="bl-f" data-a="46"><path d="M-6.8 -230h13.6M-0 -236.8v13.6" stroke="#C9CDD3" stroke-width="1.4" stroke-opacity=".9"/></g><g class="bl-f" data-a="34"><text x="184" y="-172">0°</text></g><g class="bl-f" data-a="38"><text x="-98.4" y="-232.8" text-anchor="end">295°</text></g><g class="bl-f" data-a="44"><text x="175" y="-9">R 7.0</text></g></svg>
+    <svg viewBox="-340 -340 680 680" fill="none">
+      <defs><linearGradient id="bl-m" x1="-160" y1="-160" x2="140" y2="160" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#B9581A"/><stop offset=".45" stop-color="#8A3606"/><stop offset="1" stop-color="#4E1C02"/></linearGradient>
+        <linearGradient id="bl-g" x1="-120" y1="-140" x2="120" y2="140" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFB070"/><stop offset=".42" stop-color="#FF7A1A"/><stop offset="1" stop-color="#D24C00"/></linearGradient>
+        <radialGradient id="bl-c" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#FFD9BC"/><stop offset=".4" stop-color="#FF7A1A"/><stop offset="1" stop-color="#C64000"/></radialGradient></defs>
+      <path d="M99 -99A140 140 0 1 1 -47.98 -131.52" stroke="#0B0B0C" stroke-width="52" stroke-linecap="round" class="bl-f" data-a="16"/>
+      <circle class="bl-f" data-a="13" cx="99" cy="-99" r="26" fill="#7A3208"/><path class="bl-ring" pathLength="100" d="M99 -99A140 140 0 1 1 -47.98 -131.52" stroke="url(#bl-m)" stroke-width="52"/>
+      <path class="bl-ring" data-len="30" pathLength="100" d="M99 -99A140 140 0 1 1 -47.98 -131.52" stroke="#C04A04" stroke-opacity="0.2" stroke-width="52"/>
+      <path class="bl-ring" data-len="24" pathLength="100" d="M99 -99A140 140 0 1 1 -47.98 -131.52" stroke="#D0540A" stroke-opacity="0.22" stroke-width="52"/>
+      <path class="bl-ring" data-len="19" pathLength="100" d="M99 -99A140 140 0 1 1 -47.98 -131.52" stroke="#E0620E" stroke-opacity="0.24" stroke-width="52"/>
+      <path class="bl-ring" data-len="15" pathLength="100" d="M99 -99A140 140 0 1 1 -47.98 -131.52" stroke="#F06C12" stroke-opacity="0.26" stroke-width="52"/>
+      <path class="bl-ring" data-len="11" pathLength="100" d="M99 -99A140 140 0 1 1 -47.98 -131.52" stroke="#FF7A1A" stroke-opacity="0.3" stroke-width="52"/>
+      <path class="bl-ring" data-len="8" pathLength="100" d="M99 -99A140 140 0 1 1 -47.98 -131.52" stroke="#FF8A33" stroke-opacity="0.34" stroke-width="52"/>
+      <path class="bl-ring" data-len="5.5" pathLength="100" d="M99 -99A140 140 0 1 1 -47.98 -131.52" stroke="#FF9E55" stroke-opacity="0.4" stroke-width="52"/>
+      <path class="bl-ring" data-len="3.5" pathLength="100" d="M99 -99A140 140 0 1 1 -47.98 -131.52" stroke="#FFB883" stroke-opacity="0.5" stroke-width="52"/>
+      <path class="bl-ring" data-len="1.8" pathLength="100" d="M99 -99A140 140 0 1 1 -47.98 -131.52" stroke="#FFE2CB" stroke-opacity="0.75" stroke-width="52"/>
+      <path class="bl-marks" d="M86.4 -79.18L120.02 -109.98M89.78 -75.34L124.72 -104.64M92.98 -71.34L129.16 -99.1M96 -67.22L133.36 -93.38M98.84 -62.98L137.3 -87.48M101.5 -58.6L140.98 -81.4M103.96 -54.12L144.4 -75.18M106.22 -49.54L147.54 -68.8M108.28 -44.86L150.4 -62.3M110.12 -40.1L152.98 -55.68M111.78 -35.24L155.26 -48.96M113.2 -30.34L157.24 -42.14M114.42 -25.38L158.94 -35.24M115.42 -20.36L160.32 -28.28M116.2 -15.3L161.4 -21.26M116.76 -10.22L162.18 -14.2M117.08 -5.12L162.64 -7.12M117.2 -0.02L162.8 -0.02M117.08 5.1L162.64 7.08M116.76 10.2L162.18 14.16M116.2 15.28L161.4 21.22M115.42 20.34L160.34 28.24M114.42 25.36L158.94 35.22M113.22 30.32L157.26 42.12M111.78 35.22L155.28 48.94M110.14 40.06L153 55.66M108.28 44.84L150.42 62.28M106.22 49.52L147.56 68.78M103.96 54.1L144.42 75.14M101.5 58.58L141 81.38M98.86 62.96L137.32 87.44M96.02 67.2L133.38 93.36M93 71.32L129.18 99.08M89.8 75.32L124.74 104.62M86.42 79.16L120.06 109.96M82.9 82.86L115.14 115.1M79.2 86.4L110.02 120M75.36 89.76L104.68 124.68M71.36 92.96L99.14 129.14M67.24 95.98L93.4 133.34M63 98.84L87.5 137.28M58.62 101.48L81.44 140.96M54.14 103.94L75.2 144.38M49.56 106.2L68.84 147.52M44.88 108.26L62.34 150.4M40.12 110.12L55.72 152.96M35.28 111.76L49 155.26M30.36 113.2L42.18 157.24M25.4 114.42L35.28 158.94M20.38 115.42L28.32 160.32M15.34 116.2L21.3 161.4M10.26 116.76L14.24 162.18M5.14 117.08L7.16 162.64M0.04 117.2L0.06 162.8M-5.08 117.1L-7.04 162.64M-10.18 116.76L-14.14 162.18M-15.26 116.2L-21.2 161.42M-20.32 115.42L-28.22 160.34M-25.32 114.44L-35.18 158.96M-30.3 113.22L-42.08 157.26M-35.2 111.78L-48.9 155.28M-40.04 110.14L-55.62 153M-44.82 108.3L-62.24 150.44M-49.5 106.24L-68.74 147.58M-54.08 103.98L-75.12 144.44M-58.56 101.52L-81.34 141.02M-62.94 98.88L-87.42 137.34M-67.18 96.04L-93.32 133.4M-71.3 93.02L-99.06 129.2M-75.3 89.82L-104.6 124.76M-79.14 86.44L-109.94 120.08M-82.84 82.9L-115.06 115.16M-86.38 79.22L-119.98 110.04M-89.74 75.38L-124.66 104.7M-92.94 71.38L-129.12 99.16M-95.98 67.26L-133.32 93.44M-98.82 63.02L-137.26 87.54M-101.48 58.64L-140.96 81.46M-103.94 54.16L-144.38 75.24M-106.2 49.58L-147.52 68.88M-108.26 44.9L-150.38 62.38M-110.12 40.14L-152.96 55.76M-111.76 35.3L-155.24 49.04M-113.2 30.38L-157.24 42.22M-114.4 25.42L-158.92 35.32M-115.4 20.42L-160.32 28.36M-116.18 15.36L-161.4 21.34M-116.74 10.28L-162.18 14.28M-117.08 5.18L-162.64 7.18M-117.2 0.06L-162.8 0.08M-117.1 -5.04L-162.64 -7.02M-116.76 -10.16L-162.18 -14.1M-116.2 -15.24L-161.42 -21.16M-115.44 -20.28L-160.34 -28.18M-114.44 -25.3L-158.96 -35.14M-113.22 -30.26L-157.28 -42.04M-111.8 -35.18L-155.3 -48.86M-110.16 -40.02L-153.02 -55.6M-108.3 -44.78L-150.44 -62.22M-106.24 -49.46L-147.58 -68.72M-103.98 -54.06L-144.46 -75.08M-101.54 -58.54L-141.04 -81.32M-98.88 -62.92L-137.36 -87.38M-96.04 -67.16L-133.42 -93.3M-93.02 -71.28L-129.22 -99.02M-89.82 -75.28L-124.78 -104.56M-86.46 -79.12L-120.1 -109.92M-82.92 -82.82L-115.2 -115.04M-79.24 -86.36L-110.06 -119.96M-75.4 -89.74L-104.72 -124.64M-71.4 -92.94L-99.2 -129.1M-67.28 -95.96L-93.46 -133.3M-63.04 -98.8L-87.56 -137.24M-58.66 -101.46L-81.5 -140.94M-54.18 -103.92L-75.28 -144.36M-49.6 -106.18L-68.9 -147.5M-44.92 -108.24L-62.4 -150.36" stroke="#000" stroke-opacity=".42" stroke-width="1.2"/>
+      <path class="bl-ring" pathLength="100" d="M112.86 -112.86A159.6 159.6 0 1 1 -54.7 -149.94" stroke="#FFC79A" stroke-opacity=".5" stroke-width="1.4"/><path class="bl-ring" pathLength="100" d="M85.14 -85.14A120.4 120.4 0 1 1 -41.26 -113.12" stroke="#000" stroke-opacity=".4" stroke-width="1.4"/>
+      <path class="bl-d" data-a="42" data-b="72" pathLength="100" d="M0 -66A66 66 0 1 1 -0.02 -66" stroke="#7A360B" stroke-width="26"/><path class="bl-d" data-a="46" data-b="76" pathLength="100" d="M0 -74.4A74.4 74.4 0 1 1 -0.02 -74.4" stroke="#FFB27A" stroke-opacity=".4" stroke-width="1.2"/>
+      <circle class="bl-dot" r="27" fill="url(#bl-c)"/>
     </svg>
+    <svg class="bl-scan" viewBox="-340 -340 680 680" fill="none"><path d="M182 0A182 182 0 0 1 181.3 15.86" stroke="#FF9A4D" stroke-width="3.2" stroke-opacity="0.60"/><path d="M181.3 -15.86A182 182 0 0 1 182 0" stroke="#FF9A4D" stroke-width="3.2" stroke-opacity="0.52"/><path d="M179.24 -31.6A182 182 0 0 1 181.3 -15.86" stroke="#FF9A4D" stroke-width="3.2" stroke-opacity="0.45"/><path d="M175.8 -47.1A182 182 0 0 1 179.24 -31.6" stroke="#FF9A4D" stroke-width="3.2" stroke-opacity="0.38"/><path d="M171.02 -62.24A182 182 0 0 1 175.8 -47.1" stroke="#FF9A4D" stroke-width="3.2" stroke-opacity="0.31"/><path d="M164.94 -76.92A182 182 0 0 1 171.02 -62.24" stroke="#FF9A4D" stroke-width="3.2" stroke-opacity="0.25"/><path d="M157.62 -91A182 182 0 0 1 164.94 -76.92" stroke="#FF9A4D" stroke-width="3.2" stroke-opacity="0.20"/><path d="M149.08 -104.4A182 182 0 0 1 157.62 -91" stroke="#FF9A4D" stroke-width="3.2" stroke-opacity="0.15"/><path d="M139.42 -116.98A182 182 0 0 1 149.08 -104.4" stroke="#FF9A4D" stroke-width="3.2" stroke-opacity="0.10"/><path d="M128.7 -128.7A182 182 0 0 1 139.42 -116.98" stroke="#FF9A4D" stroke-width="3.2" stroke-opacity="0.07"/><path d="M116.98 -139.42A182 182 0 0 1 128.7 -128.7" stroke="#FF9A4D" stroke-width="3.2" stroke-opacity="0.03"/><path d="M104.4 -149.08A182 182 0 0 1 116.98 -139.42" stroke="#FF9A4D" stroke-width="3.2" stroke-opacity="0.01"/></svg>
+    <svg class="bl-tool" viewBox="-340 -340 680 680" fill="none"><g class="bl-arm"><path d="M32 0H224" stroke="#FFB27A" stroke-width="1.2" stroke-opacity=".8"/><path d="M110 0H170" stroke="#FFF1E4" stroke-width="4.4" stroke-linecap="round"/><circle cx="224" r="7.2" stroke="#FFB27A" stroke-width="1.8" fill="#000"/><path d="M186 0L200 -8.4V8.4Z" fill="#FF7A1A"/></g><text class="bl-deg"></text></svg>
+    <svg class="bl-final" viewBox="-340 -340 680 680" fill="none"><path d="M99 -99A140 140 0 1 1 -47.98 -131.52" stroke="url(#bl-g)" stroke-width="52" stroke-linecap="round"/><circle r="66" stroke="#FF7A1A" stroke-opacity=".5" stroke-width="26"/><circle r="27" fill="#FF6A1A"/></svg>
+    <canvas></canvas>
   </div>
-  <div class="bl-name" aria-hidden="true">Agōn</div>
-  <div class="bl-row" aria-hidden="true"><span>Loading the app</span><b>0%</b></div>
+  <div class="bl-prog" aria-hidden="true"><div class="bl-row"><span>Loading the app</span><b>0%</b></div><div class="bl-bar"><i></i><div class="bl-tip"></div></div><div class="bl-sub"></div><div class="bl-tk"></div></div>
   <button class="bl-skip" type="button" hidden></button>
 </div>
 <script>
 (function () {
   var el = document.getElementById('boot'), q = function (s) { return el.querySelector(s); };
-  var arcs = [].slice.call(el.querySelectorAll('.bl-arc'));
-  function draw(p) { arcs.forEach(function (a) { a.style.strokeDasharray = p + ' 200'; a.style.opacity = p > .2 ? 1 : 0; }); }
-  draw(0);
+  var all$ = function (c) { return [].slice.call(el.querySelectorAll(c)); }, A0 = -45, SW = 294.96;
+  var lines = all$('.bl-d'), fades = all$('.bl-f'), ring = all$('.bl-ring'), marks = q('.bl-marks'), dot = q('.bl-dot'), arm = q('.bl-arm'), deg = q('.bl-deg'), prog = q('.bl-prog'), cv = q('canvas'), cx = cv.getContext('2d'), sparks = [], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var part = function (p, a, b) { return Math.max(0, Math.min(1, (p - a) / (b - a))); }, soft = function (t) { return t * t * (3 - 2 * t); };
+  var dash = function (n, from, len) { n.style.strokeDasharray = len >= 100 ? 'none' : '0 ' + from.toFixed(2) + ' ' + len.toFixed(2) + ' 300'; n.style.visibility = len > .05 ? 'visible' : 'hidden'; };
+  // p 0–100: point → construction lines → the ring is forged → inner ring
+  function draw(p) {
+    if (p >= 99.9) p = 100;
+    lines.forEach(function (n) { dash(n, 0, soft(part(p, +n.dataset.a, +n.dataset.b)) * 100); });
+    fades.forEach(function (n) { n.style.opacity = part(p, +n.dataset.a, +n.dataset.a + 6); });
+    var f = part(p, 14, 100) * 100, a = A0 + SW * f / 100;
+    ring.forEach(function (n) { var L = Math.min(f, +(n.dataset.len || 100)); dash(n, f - L, L); });
+    marks.style.opacity = f > 0 ? 1 : 0;
+    dot.setAttribute('transform', 'scale(' + (.35 + .65 * soft(part(p, 0, 40))).toFixed(3) + ')');
+    arm.setAttribute('transform', 'rotate(' + a.toFixed(2) + ')'); arm.style.opacity = f > 0 ? 1 : 0;
+    var t = a * Math.PI / 180; deg.setAttribute('x', (246 * Math.cos(t)).toFixed(1)); deg.setAttribute('y', (246 * Math.sin(t) + 6).toFixed(1)); deg.setAttribute('text-anchor', Math.cos(t) < 0 ? 'end' : 'start');
+    set(deg, f > 9 && f < 90 ? Math.round(SW * f / 100) + '°' : '');
+    prog.style.setProperty('--p', p.toFixed(1) + '%'); prog.style.setProperty('--k', (p / 100).toFixed(4));
+    return f > 0 && f < 100 ? t : null;
+  }
+  // sparks thrown off the hot tip
+  function spray(t, dt) {
+    if (calm) return;
+    var d = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, u = w / 34;
+    if (cv.width !== Math.round(w * d)) { cv.width = cv.height = Math.round(w * d); }
+    cx.setTransform(d, 0, 0, d, 0, 0); cx.clearRect(0, 0, w, w); cx.globalCompositeOperation = 'lighter'; cx.lineCap = 'round';
+    if (t !== null) for (var i = 0; i < 3 && sparks.length < 90; i++) {
+      var r = 5.8 + Math.random() * 2.4, g = t + Math.PI / 2 + (Math.random() - .5) * 1.9 + (Math.random() < .3 ? Math.PI : 0), v = (3 + Math.random() * 11) * u;
+      sparks.push({ x: w / 2 + r * u * Math.cos(t), y: w / 2 + r * u * Math.sin(t), vx: Math.cos(g) * v, vy: Math.sin(g) * v, l: 1, k: 1.3 + Math.random() * 2.2 });
+    }
+    if (t !== null) { var hx = w / 2 + 7 * u * Math.cos(t), hy = w / 2 + 7 * u * Math.sin(t), h = cx.createRadialGradient(hx, hy, 0, hx, hy, 3.4 * u); h.addColorStop(0, 'rgba(255,170,95,.55)'); h.addColorStop(.35, 'rgba(255,110,20,.2)'); h.addColorStop(1, 'rgba(255,110,20,0)'); cx.fillStyle = h; cx.fillRect(hx - 4 * u, hy - 4 * u, 8 * u, 8 * u); }
+    sparks = sparks.filter(function (s) {
+      s.l -= s.k * dt; if (s.l <= 0) return false;
+      s.vy += 16 * u * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+      cx.strokeStyle = 'rgba(255,' + Math.round(110 + 110 * s.l) + ',' + Math.round(30 + 130 * s.l * s.l) + ',' + s.l.toFixed(2) + ')'; cx.lineWidth = .4 + s.l * 1.1;
+      cx.beginPath(); cx.moveTo(s.x, s.y); cx.lineTo(s.x - s.vx * .035, s.y - s.vy * .035); cx.stroke(); return true;
+    });
+  }
 
   // Real progress, in KB: app files (as each finishes), 3D engine, athlete (byte by byte), then building it.
   var KB = { 'style.css': 138, 'app.js': 318, 'avatar.js': 183, 'ai-engine.js': 56, 'voice-coach.js': 47, 'Geist.woff2': 70, 'GeistMono.woff2': 71, 'three.module.min.js': 687, 'GLTFLoader.js': 110 };
@@ -93,27 +152,30 @@
   try { seen(performance.getEntriesByType('resource')); new PerformanceObserver(function (l) { seen(l.getEntries()); }).observe({ type: 'resource', buffered: true }); } catch (e) {}
 
   var shown = 0, last = t0, val = -1, over = false, num = q('.bl-row b'), lab = q('.bl-row span'), btn = q('.bl-skip'), force = false;
+  draw(0);
   function set(node, t) { if (node.textContent !== t) node.textContent = t; }
   function finish() {
-    if (over) return; over = true; clearInterval(tick); el.setAttribute('aria-valuenow', 100);
-    setTimeout(function () { el.classList.add('go'); setTimeout(function () { el.remove(); document.dispatchEvent(new Event('agon:loaded')); }, 960); }, 380);
+    if (over) return; over = true; clearInterval(tick); draw(100); cx.clearRect(0, 0, 9999, 9999); el.classList.add('set'); el.setAttribute('aria-valuenow', 100);
+    setTimeout(function () { el.classList.add('go'); setTimeout(function () { el.remove(); document.dispatchEvent(new Event('agon:loaded')); }, 940); }, 620);
   }
   function step() {
     if (over) return;
     var now = performance.now(), dt = Math.min(.12, (now - last) / 1000); last = now;
     var a = done.app ? APP : Math.min(APP * .96, files), m = done.athlete ? MODEL : Math.min(MODEL, model), all = done.app && (done.athlete || force);
     var target = all ? 100 : Math.min(97, (a + m) / (APP + MODEL + BUILD) * 100);
-    shown = Math.min(target, shown + Math.max(6, (target - shown) * 5) * dt * (all ? 1.7 : 1), shown + 115 * dt);
+    shown = Math.min(target, shown + Math.max(6, (target - shown) * 5) * dt * (all ? 1.7 : 1), shown + 85 * dt);
     var v = Math.round(shown);
     if (v !== val) { val = v; set(num, v + '%'); el.setAttribute('aria-valuenow', v); }
-    draw(shown);
+    spray(draw(shown), dt);
     set(lab, all ? (shown > 99 ? 'Ready' : 'Getting ready') : m >= MODEL ? 'Building your athlete' : m > 0 ? 'Downloading your athlete' : 'Loading the app');
     if (!all && done.app && now - t0 > 12000 && btn.hidden) { btn.hidden = false; btn.textContent = 'Start without the 3D athlete'; btn.onclick = function () { force = true; btn.hidden = true; }; }
     if (!all && done.app && now - moved > 20000) force = true;                     // stalled: never trap anyone here
     if (!done.app && now - moved > 25000 && btn.hidden) { btn.hidden = false; btn.textContent = 'Slow connection. Tap to retry'; btn.onclick = function () { location.reload(); }; }
     if (all && shown >= 99.9) { btn.hidden = true; finish(); }
   }
-  var tick = setInterval(step, 33);
+  // smooth when the phone is free; the timer keeps it going if frames are held back
+  var tick = setInterval(function () { if (performance.now() - last > 200) step(); }, 200);
+  (function frame() { if (!over) { step(); requestAnimationFrame(frame); } })();
   window.__boot = {
     done: function (k) { if (done[k]) return; done[k] = 1; moved = performance.now(); },
     model: function (bytes) { var k = bytes / 1024; if (k > model) { model = k; moved = performance.now(); } }
