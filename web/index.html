@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#090A0F">
+  <meta name="theme-color" content="#000000">
   <meta name="description" content="Offline AI workout coach and biomechanical RPG fitness tracker. Evolving anatomical avatar, training calendar, hands-free timers.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -14,10 +14,162 @@
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=2">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/agon-icon-180.png">
   <link rel="apple-touch-icon-precomposed" sizes="180x180" href="icons/agon-icon-180.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="preload" href="style.css" as="style">
+  <link rel="preload" href="fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/GeistMono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="modulepreload" href="vendor/three.module.min.js">
+  <!-- Loading screen: styled here so it paints before anything else has downloaded -->
+  <style>
+  @font-face { font-family: "Geist"; src: url("fonts/Geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  html { background: #000; }
+  #boot { --u: calc(min(100vw, 600px, 78vh) / 390); --o: #FF7A1A; position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; background: #000; color: #EDEFF2;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: "Geist", system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #boot *, #boot *::before, #boot *::after { box-sizing: border-box; }
+  #boot > * { position: relative; }
+  #boot .bl-grid { position: absolute; inset: 0; background: linear-gradient(#ffffff0d 1px, transparent 1px) 50% 50%/40px 40px, linear-gradient(90deg, #ffffff0d 1px, transparent 1px) 50% 50%/40px 40px;
+    -webkit-mask: radial-gradient(75% 48% at 50% 50%, #000, transparent); mask: radial-gradient(75% 48% at 50% 50%, #000, transparent); }
+  #boot .bl-lamp { position: absolute; left: 50%; top: 50%; width: calc(var(--u)*520); height: calc(var(--u)*300); margin: calc(var(--u)*-150) 0 0 calc(var(--u)*-260);
+    background: radial-gradient(50% 50% at 50% 50%, rgba(255,122,26,.17), rgba(255,122,26,.05) 45%, transparent 72%); animation: bl-breathe 3.6s ease-in-out infinite; }
+  #boot .bl-brand { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 28px); left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
+  #boot .bl-brand svg { width: 24px; height: 24px; }
+  #boot .bl-num { font-size: calc(var(--u)*92); line-height: 1; font-weight: 600; letter-spacing: -.035em; font-variant-numeric: tabular-nums; display: flex; align-items: flex-start; margin-bottom: calc(var(--u)*30); }
+  #boot .bl-num b { font-weight: 600; background: linear-gradient(180deg, #fff 20%, #8f959e 105%); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: .06em; }
+  #boot .bl-num i { font: 500 calc(var(--u)*19)/1 "Geist Mono", ui-monospace, monospace; letter-spacing: 0; color: var(--o); margin-top: calc(var(--u)*13); }
+  #boot .bl-stage { width: calc(var(--u)*390); height: calc(var(--u)*168); }
+  #boot .bl-rig { position: absolute; inset: 0; }
+  #boot .bl-mirror { position: absolute; left: 0; right: 0; top: calc(var(--u)*170); height: calc(var(--u)*168); transform: scaleY(-1); opacity: .3; pointer-events: none;
+    -webkit-mask: linear-gradient(0deg, #000, transparent 46%); mask: linear-gradient(0deg, #000, transparent 46%); }
+  #boot .bl-floor { position: absolute; left: 4%; right: 4%; top: calc(var(--u)*169); height: 1px; background: linear-gradient(90deg, transparent, #ffffff38 22%, #ffb07a88 50%, #ffffff38 78%, transparent); }
+  /* bar: polished shaft, knurling, thicker sleeves, collars */
+  #boot .bl-bar, #boot .bl-slv, #boot .bl-col, #boot .bl-end { position: absolute; top: 50%; }
+  #boot .bl-bar { left: calc(var(--u)*120); right: calc(var(--u)*120); height: calc(var(--u)*7); margin-top: calc(var(--u)*-3.5); overflow: hidden;
+    background: linear-gradient(180deg, #2a2d32, #e9edf2 24%, #a4abb4 40%, #4c5159 68%, #16181b); }
+  #boot .bl-bar::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(58deg, #0007 0 1px, transparent 1px 2.6px), repeating-linear-gradient(-58deg, #0007 0 1px, transparent 1px 2.6px);
+    -webkit-mask: linear-gradient(90deg, transparent 5%, #000 6% 38%, transparent 39% 61%, #000 62% 94%, transparent 95%); mask: linear-gradient(90deg, transparent 5%, #000 6% 38%, transparent 39% 61%, #000 62% 94%, transparent 95%); }
+  #boot .bl-bar::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; background: linear-gradient(90deg, transparent, #fff, #ffd2ad, transparent); mix-blend-mode: overlay; animation: bl-sheen 2.4s cubic-bezier(.5,0,.3,1) infinite; }
+  #boot .bl-slv { width: calc(var(--u)*104); height: calc(var(--u)*12); margin-top: calc(var(--u)*-6); background: linear-gradient(180deg, #1b1d20, #c9ced5 22%, #878d96 40%, #3a3e44 70%, #0c0d0f); }
+  #boot .bl-col { width: calc(var(--u)*7); height: calc(var(--u)*24); margin-top: calc(var(--u)*-12); border-radius: calc(var(--u)*1.6); background: linear-gradient(90deg, #0008, transparent 30% 70%, #0008), linear-gradient(180deg, #1a1c1f, #d8dce2 18%, #7e848d 38%, #2c2f34 72%, #08090a); }
+  #boot .bl-end { width: calc(var(--u)*3); height: calc(var(--u)*14); margin-top: calc(var(--u)*-7); border-radius: 1px; background: linear-gradient(180deg, #333, #cfd4da 25%, #555 65%, #111); }
+  /* plates, seen edge-on: a turned disc lit from above */
+  #boot .bl-pl { position: absolute; top: 50%; border-radius: calc(var(--u)*3.2); opacity: 0; will-change: transform, opacity; transform: translate3d(calc(var(--d)*var(--u)*150), 0, 0);
+    transition: transform .62s cubic-bezier(.2,.9,.25,1), opacity .22s linear;
+    background: linear-gradient(90deg, #000b, #0003 16%, transparent 30% 70%, #0003 84%, #000b), linear-gradient(180deg, #0a0b0d, #5b6068 5%, #a9afb8 12%, #5d626b 22%, #2d3036 44%, #17191d 72%, #060708);
+    box-shadow: inset 0 0 0 .5px #ffffff1f, 0 0 calc(var(--u)*14) #000a; }
+  #boot .bl-pl::before { content: ''; position: absolute; top: 3%; bottom: 3%; left: 50%; width: calc(var(--u)*2); margin-left: calc(var(--u)*-1); border-radius: 2px; background: linear-gradient(180deg, #7a3208, #ffb27a 12%, #ff7a1a 28%, #b34a08 62%, #4a1d02); }
+  #boot .bl-pl.hot { background: linear-gradient(90deg, #0009, #0002 16%, transparent 30% 70%, #0002 84%, #0009), linear-gradient(180deg, #3a1500, #ff9a4d 5%, #ffd0a6 11%, #ff8a33 21%, #e8630a 44%, #8f3a04 74%, #2b1000); }
+  #boot .bl-pl.hot::before { background: linear-gradient(180deg, #000, #0006 20%, #0009); }
+  #boot .bl-pl::after { content: ''; position: absolute; inset: calc(var(--u)*-14); border-radius: 40px; background: radial-gradient(50% 50% at 50% 50%, rgba(255,150,70,.75), rgba(255,122,26,.25) 45%, transparent 72%); opacity: 0; }
+  #boot .bl-pl.in { transform: none; opacity: 1; }
+  #boot .bl-pl.in::after { animation: bl-hit .75s ease-out .2s; }
+  #boot .bl-rig.thud { animation: bl-thud .42s ease-out .2s; }
+  /* streaks feeding the bar */
+  #boot .bl-run { position: absolute; left: -20%; right: -20%; height: 1px; opacity: .8; }
+  #boot .bl-run::before { content: ''; position: absolute; top: 0; height: 1px; width: 32%; left: 0; background: linear-gradient(90deg, transparent, #ff7a1a, #ffe3cc); animation: bl-run var(--t) linear var(--w) infinite; opacity: 0; }
+  #boot .bl-run.r { transform: scaleX(-1); }
+  #boot .bl-prog { width: calc(var(--u)*300); margin-top: calc(var(--u)*54); }
+  #boot .bl-ticks { position: relative; height: calc(var(--u)*11); }
+  #boot .bl-ticks i { position: absolute; inset: 0 -1px 0 0; background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px calc(var(--u)*6)); color: #ffffff2e; }
+  #boot .bl-ticks i + i { color: var(--o); clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0); }
+  #boot .bl-line { position: relative; height: 2px; background: #ffffff1a; margin-top: 6px; }
+  #boot .bl-line::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #b34a08, #ff7a1a 70%, #ffd9b8); clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0); }
+  #boot .bl-line::after { content: ''; position: absolute; top: -9px; left: var(--p, 0%); width: 40px; height: 20px; margin-left: -20px; background: radial-gradient(50% 50% at 50% 50%, #ffc79a, rgba(255,122,26,.45) 28%, transparent 70%); }
+  #boot .bl-row { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; font: 500 12px/1.3 "Geist Mono", ui-monospace, monospace; color: #A3A9B3; font-variant-numeric: tabular-nums; }
+  #boot .bl-row span:first-child { color: #EDEFF2; }
+  #boot .bl-skip { position: absolute; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid #2e2e2e; background: #0a0a0a; color: #EDEFF2; font: 500 14px "Geist", system-ui, sans-serif; cursor: pointer; }
+  #boot .bl-skip[hidden] { display: none; }
+  /* finished: the loaded bar is pressed and the app comes through */
+  #boot.go { pointer-events: none; animation: bl-out .5s ease-in .42s forwards; }
+  #boot.go .bl-rig { animation: bl-press .8s cubic-bezier(.3,0,.15,1) forwards; }
+  #boot.go .bl-mirror, #boot.go .bl-prog { opacity: 0; transition: opacity .3s; }
+  #boot.go .bl-num { transform: translateY(calc(var(--u)*-26)); opacity: 0; transition: transform .5s ease-in, opacity .4s; }
+  @keyframes bl-breathe { 50% { opacity: .6; transform: scale(1.06); } }
+  @keyframes bl-sheen { from { transform: translateX(-110%); } 70%, to { transform: translateX(310%); } }
+  @keyframes bl-hit { 0% { opacity: 0; } 18% { opacity: 1; } to { opacity: 0; } }
+  @keyframes bl-thud { 25% { transform: translateY(2.5px); } 60% { transform: translateY(-1px); } }
+  @keyframes bl-run { 0% { transform: translateX(0); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateX(115%); opacity: 0; } }
+  @keyframes bl-press { 22% { transform: translateY(7px); } to { transform: translateY(calc(var(--u)*-74)); } }
+  @keyframes bl-out { to { opacity: 0; } }
+  @media (max-height: 480px) { #boot .bl-brand { display: none; } #boot .bl-prog { margin-top: calc(var(--u)*34); } }
+  @media (prefers-reduced-motion: reduce) {
+    #boot *, #boot *::before, #boot *::after { animation: none !important; }
+    #boot .bl-pl { transform: none; transition: opacity .3s; } #boot .bl-run { display: none; } #boot.go .bl-num { transform: none; }
+  }
+  </style>
+  <noscript><style>#boot { display: none; }</style></noscript>
   <script type="module" src="app.js"></script>
 </head>
 <body>
+<!-- LOADING SCREEN: a barbell gets loaded as Agōn downloads. window.__boot is fed by app.js and avatar.js. -->
+<div id="boot" role="progressbar" aria-label="Loading Agōn" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <div class="bl-grid"></div><div class="bl-lamp"></div>
+  <div class="bl-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.95 7.05A7 7 0 1 1 9.6 5.42" fill="none" stroke="#FF7A1A" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="12" r="3.3" fill="none" stroke="#FF7A1A" stroke-opacity=".5" stroke-width="1.3"/><circle cx="12" cy="12" r="1.35" fill="#FF7A1A"/></svg>Agōn</div>
+  <div class="bl-num" aria-hidden="true"><b>0</b><i>%</i></div>
+  <div class="bl-stage" aria-hidden="true">
+    <div class="bl-run" style="top:50%;--t:2.1s;--w:0s"></div><div class="bl-run r" style="top:50%;--t:2.1s;--w:.35s"></div>
+    <div class="bl-run" style="top:27%;--t:3.1s;--w:.9s"></div><div class="bl-run r" style="top:76%;--t:2.7s;--w:1.3s"></div>
+    <div class="bl-mirror"><div class="bl-rig"></div></div><div class="bl-floor"></div><div class="bl-rig"></div>
+  </div>
+  <div class="bl-prog" aria-hidden="true"><div class="bl-ticks"><i></i><i></i></div><div class="bl-line"></div>
+    <div class="bl-row"><span>Loading Agōn</span><span></span></div></div>
+  <button class="bl-skip" type="button" hidden></button>
+</div>
+<script>
+(function () {
+  var el = document.getElementById('boot'), q = function (s) { return el.querySelector(s); };
+  // plates per side, inside → outside: width, height
+  var P = [[21, 164], [18, 164], [14, 134], [11, 102], [8, 74]], AT = [10, 30, 50, 70, 90];
+  var h = '<div class="bl-bar"></div>';
+  [-1, 1].forEach(function (d) {
+    var side = d < 0 ? 'right' : 'left', px = function (n) { return 'calc(50% + var(--u)*' + n + ')'; }, x = 80;
+    h += '<div class="bl-slv" style="' + side + ':' + px(76) + '"></div><div class="bl-end" style="' + side + ':' + px(180) + '"></div><div class="bl-col" style="' + side + ':' + px(72) + '"></div>';
+    P.forEach(function (p, i) {
+      h += '<div class="bl-pl' + (i ? '' : ' hot') + '" data-i="' + i + '" style="--d:' + d + ';' + side + ':' + px(x) + ';width:calc(var(--u)*' + p[0] + ');height:calc(var(--u)*' + p[1] + ');margin-top:calc(var(--u)*' + (-p[1] / 2) + ')"></div>';
+      x += p[0] + 1.5;
+    });
+  });
+  var rigs = [].slice.call(el.querySelectorAll('.bl-rig')); rigs.forEach(function (r) { r.innerHTML = h; });
+
+  // Real progress, in KB: app files (as each finishes), 3D engine, athlete (byte by byte), then building it.
+  var KB = { 'style.css': 138, 'app.js': 318, 'avatar.js': 183, 'ai-engine.js': 56, 'voice-coach.js': 47, 'Geist.woff2': 70, 'GeistMono.woff2': 71, 'three.module.min.js': 687, 'GLTFLoader.js': 110 };
+  var APP = 1680, MODEL = 7165, BUILD = 1100, got = {}, files = 0, model = 0, done = {}, t0 = performance.now(), moved = t0;
+  function seen(list) { list.forEach(function (e) { var n = e.name.split('?')[0].split('/').pop(); if (KB[n] && !got[n]) { got[n] = 1; files += KB[n]; moved = performance.now(); } }); }
+  try { seen(performance.getEntriesByType('resource')); new PerformanceObserver(function (l) { seen(l.getEntries()); }).observe({ type: 'resource', buffered: true }); } catch (e) {}
+
+  var shown = 0, last = t0, n = 0, val = -1, over = false, num = q('.bl-num b'), prog = q('.bl-prog'), lab = q('.bl-row span'), amt = q('.bl-row span + span'), btn = q('.bl-skip'), force = false;
+  function set(node, t) { if (node.textContent !== t) node.textContent = t; }
+  function finish() {
+    if (over) return; over = true; clearInterval(tick); el.setAttribute('aria-valuenow', 100);
+    setTimeout(function () { el.classList.add('go'); setTimeout(function () { el.remove(); document.dispatchEvent(new Event('agon:loaded')); }, 960); }, 380);
+  }
+  function step() {
+    if (over) return;
+    var now = performance.now(), dt = Math.min(.12, (now - last) / 1000); last = now;
+    var a = done.app ? APP : Math.min(APP * .96, files), m = done.athlete ? MODEL : Math.min(MODEL, model), all = done.app && (done.athlete || force);
+    var target = all ? 100 : Math.min(97, (a + m) / (APP + MODEL + BUILD) * 100);
+    shown = Math.min(target, shown + Math.max(6, (target - shown) * 5) * Math.min(1.6, 1) * dt * (all ? 1.7 : 1), shown + 115 * dt);
+    var v = Math.round(shown);
+    if (v !== val) { val = v; set(num, String(v)); el.setAttribute('aria-valuenow', v); }
+    prog.style.setProperty('--p', shown.toFixed(1) + '%');
+    while (n < P.length && shown >= AT[n]) {
+      rigs.forEach(function (r) { [].forEach.call(r.querySelectorAll('[data-i="' + n + '"]'), function (p) { p.classList.add('in'); }); r.classList.remove('thud'); void r.offsetWidth; r.classList.add('thud'); }); n++;
+    }
+    var mb = m / 1024, tot = (MODEL / 1024).toFixed(1);
+    set(lab, all ? (shown > 99 ? 'Ready' : 'Getting ready') : m >= MODEL ? 'Building your athlete' : m > 0 ? 'Downloading your athlete' : 'Loading the app');
+    set(amt, !all && m > 0 && m < MODEL ? mb.toFixed(1) + ' / ' + tot + ' MB' : '');
+    if (!all && done.app && now - t0 > 12000 && btn.hidden) { btn.hidden = false; btn.textContent = 'Start without the 3D athlete'; btn.onclick = function () { force = true; btn.hidden = true; }; }
+    if (!all && done.app && now - moved > 20000) force = true;                     // stalled: never trap anyone here
+    if (!done.app && now - moved > 25000 && btn.hidden) { btn.hidden = false; btn.textContent = 'Slow connection. Tap to retry'; btn.onclick = function () { location.reload(); }; }
+    if (all && shown >= 99.9) { btn.hidden = true; finish(); }
+  }
+  var tick = setInterval(step, 33);
+  window.__boot = {
+    done: function (k) { if (done[k]) return; done[k] = 1; moved = performance.now(); },
+    model: function (bytes) { var k = bytes / 1024; if (k > model) { model = k; moved = performance.now(); } }
+  };
+})();
+</script>
+<link rel="stylesheet" href="style.css">
 
 <!-- ICON SPRITE: two-tone line icons (i-*) and UI glyphs (g-*) -->
 <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">

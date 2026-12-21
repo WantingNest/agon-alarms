@@ -1463,6 +1463,7 @@ async function buildBody() {
   E.layerRects = null;
   applyStats();
   wake(2500);
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(bootReady, 60))); // after its first drawn frame
 }
 
 /* =========================================================
@@ -1483,12 +1484,25 @@ async function modelFor(look) {
   return glbCache[k];
 }
 
+/** Read a response fully, reporting bytes as they arrive (drives the loading screen). */
+async function readAll(res, onBytes) {
+  if (!onBytes || !res.body || !res.body.getReader) { const b = await res.arrayBuffer(); if (onBytes) onBytes(b.byteLength); return b; }
+  const reader = res.body.getReader(), parts = [];
+  let n = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); n += value.length; onBytes(n); }
+  const out = new Uint8Array(n);
+  let at = 0; for (const p of parts) { out.set(p, at); at += p.length; }
+  return out.buffer;
+}
+/** The athlete is on screen (or never will be): let the loading screen finish. */
+const bootReady = () => window.__boot && window.__boot.done('athlete');
+
 /** Load a rigged .glb (Draco-compressed or not); null when absent or unusable. */
 async function loadGLB(url) {
   try {
     const res = await fetch(url);
     if (!res.ok || /text\/html/.test(res.headers.get('content-type') || '')) return null;
-    const buf = await res.arrayBuffer();
+    const buf = await readAll(res, url !== GLB_URL && window.__boot ? n => window.__boot.model(n) : null);
     if (buf.byteLength < 64 || new Uint32Array(buf, 0, 1)[0] !== 0x46546C67) return null; // 'glTF' magic
     const [{ GLTFLoader }, { DRACOLoader }] = await Promise.all([import('./vendor/GLTFLoader.js'), import('./vendor/DRACOLoader.js')]);
     const loader = new GLTFLoader();
@@ -3409,19 +3423,19 @@ export const athlete = {
   init() {
     if (initPromise) return initPromise;
     initPromise = (async () => {
-      if (!webglAvailable()) { failed = true; return false; }
+      if (!webglAvailable()) { failed = true; bootReady(); return false; }
       try {
         T = await import(THREE_URL);
         FINGER_AXIS = new T.Vector3(0, 0, 1);
         AXIS_Z = new T.Vector3(0, 0, 1); qClav = new T.Quaternion();
         E = makeEngine();
-        buildBody();
+        buildBody().catch(err => { console.warn('Athlete build failed', err); bootReady(); });
         applyStats();
         if (state.el) athlete.mount(state.el, {});
         return true;
       } catch (err) {
         console.warn('3D athlete unavailable, using 2D fallback', err);
-        failed = true;
+        failed = true; bootReady();
         if (state.el) renderFallback();
         return false;
       }

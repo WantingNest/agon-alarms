@@ -7,7 +7,7 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#090A0F",
+  "background_color": "#000000",
   "theme_color": "#090A0F",
   "categories": ["health", "fitness", "sports"],
   "icons": [

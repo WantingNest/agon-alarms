@@ -5288,6 +5288,7 @@ syncTabRoles();
 let tabRaf = 0; new MutationObserver(() => { if (!tabRaf) tabRaf = requestAnimationFrame(() => { tabRaf = 0; syncTabRoles(); }); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
   renderAll();
   startAuth();
+  window.__boot?.done('app');
   initVoice(audioCtx);
   // get the coach's voice ready once the app has settled (keeps startup smooth)
   setTimeout(() => (window.requestIdleCallback || setTimeout)(() => warmVoice(charOf())), 2500);
