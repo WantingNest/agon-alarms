@@ -14,7 +14,7 @@
    Bump VERSION whenever you change any app file.
    ========================================================= */
 
-const VERSION = 'agon-v187';
+const VERSION = 'agon-v188';
 const APP_CACHE = `${VERSION}-app`;
 const CDN_CACHE = `${VERSION}-cdn`;
 
@@ -94,6 +94,7 @@ self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (url.pathname.endsWith('.shortcut')) return; // a real download: never answer it with the app page or an old copy
 
   if (url.origin === self.location.origin) {
     event.respondWith(staleWhileRevalidate(event, APP_CACHE, true));

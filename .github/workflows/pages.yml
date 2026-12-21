@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
     paths: ['web/**', '.github/workflows/pages.yml']
+  workflow_run:   # the signing job's own commit does not trigger a push run
+    workflows: ['Sign the Agōn Alarms Shortcut']
+    types: [completed]
   workflow_dispatch: {}
 
 permissions:
@@ -23,9 +26,23 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
           path: web
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Check the live site serves this exact Shortcut and app version
+        run: |
+          U="${{ steps.deployment.outputs.page_url }}"
+          for i in $(seq 1 20); do
+            curl -sS "${U}AgonWeekly.shortcut?c=$RANDOM" -D h.txt -o live.shortcut
+            curl -sS "${U}sw.js?c=$RANDOM" -o live-sw.js
+            if cmp -s live.shortcut web/AgonWeekly.shortcut && cmp -s live-sw.js web/sw.js; then
+              echo "LIVE OK: $(head -1 h.txt) $(grep -i '^content-type' h.txt) $(wc -c < live.shortcut) bytes"; grep -o 'agon-v[0-9]*' live-sw.js | head -1; exit 0
+            fi
+            sleep 10
+          done
+          echo "live site does not match"; head -1 h.txt; exit 1
