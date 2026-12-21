@@ -224,7 +224,7 @@ function canvasTexture(size, draw, repeat = true) {
   draw(g, size);
   const t = new T.CanvasTexture(c);
   if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 
@@ -267,7 +267,7 @@ function muscleTextureSet(N = 1024) {
   ctx.putImageData(img, 0, 0);
   const t = new T.CanvasTexture(c);
   t.wrapS = t.wrapT = T.RepeatWrapping;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 
@@ -319,23 +319,23 @@ const SHADER_COMMON_V = /* glsl */`
   attribute vec2 aHeadW;  // skin weight on the head (incl. face bones), and on head + jaw + front of neck
   uniform float uDefDepth; // groove depth (geometry units)
   uniform float uBoneHead, uBoneJaw, uBoneNeck; // realistic model: bones that carry hair / beard (-1 = none)
-  varying float vHeadW;
-  varying float vFaceW;
+  centroid varying float vHeadW;
+  centroid varying float vFaceW;
   uniform vec4 uTier;
   uniform float uActive[20];
   uniform float uUnit;    // metres per geometry unit
-  varying vec3 vL;
-  varying vec3 vLN;
-  varying float vAct;
-  varying float vAO2;
-  varying float vCloth;
-  varying float vTendon;
-  varying float vHair;
-  varying float vTen;
-  varying vec3 vFib;
-  varying float vTop;
-  varying float vShoe;
-  varying float vSole;
+  centroid varying vec3 vL;
+  centroid varying vec3 vLN;
+  centroid varying float vAct;
+  centroid varying float vAO2;
+  centroid varying float vCloth;
+  centroid varying float vTendon;
+  centroid varying float vHair;
+  centroid varying float vTen;
+  centroid varying vec3 vFib;
+  centroid varying float vTop;
+  centroid varying float vShoe;
+  centroid varying float vSole;
 `;
 
 const SHADER_COMMON_F = /* glsl */`
@@ -351,26 +351,26 @@ const SHADER_COMMON_F = /* glsl */`
   uniform vec3 uTendon;
   uniform sampler2D tMuscle;
   uniform sampler2D tWeave;
-  varying vec3 vL;
-  varying vec3 vLN;
-  varying float vAct;
-  varying float vAO2;
-  varying float vCloth;
-  varying float vTendon;
-  varying float vHair;
-  varying float vTen;
-  varying vec3 vFib;
-  varying float vTop;
+  centroid varying vec3 vL;
+  centroid varying vec3 vLN;
+  centroid varying float vAct;
+  centroid varying float vAO2;
+  centroid varying float vCloth;
+  centroid varying float vTendon;
+  centroid varying float vHair;
+  centroid varying float vTen;
+  centroid varying vec3 vFib;
+  centroid varying float vTop;
   uniform vec3 uShirt;
   uniform vec3 uHair;
   uniform vec3 uShoe;
   uniform vec3 uSoleC;
   uniform vec3 uStripe;
   uniform vec3 uLogo;
-  varying float vShoe;
-  varying float vSole;
-  varying float vHeadW;
-  varying float vFaceW;
+  centroid varying float vShoe;
+  centroid varying float vSole;
+  centroid varying float vHeadW;
+  centroid varying float vFaceW;
   uniform float uUnit;
   uniform vec3 uHeadC;   // head centre x/z, eye height y (geometry space, metres)
   uniform vec3 uEyeL;
@@ -391,17 +391,19 @@ const SHADER_COMMON_F = /* glsl */`
     return step(0.4, a) * step(a, 0.68) * step(0.056, abs(r.x)) * step(r.y, 0.03) * step(-0.06, r.y);
   }
   // x: scalp hair, y: brows, z: beard
+  float hairN = 0.5;
   vec3 headHair(vec3 p, vec3 n) {
     if (vFaceW < 0.05) return vec3(0.0);
     vec3 r = p - uHeadC;
     float a = abs(atan(r.x, r.z)) / PI;
     float h = hairLine(a) - uHairP.y * smoothstep(0.6, 1.0, a);
-    float sc = step(0.5, uHairP.x) * smoothstep(h - 0.0015, h + 0.003, r.y) * smoothstep(0.15, 0.4, vHeadW);
+    float sc = step(0.5, uHairP.x) * smoothstep(h - 0.005, h + 0.008, r.y + (hairN - 0.5) * 0.012) * smoothstep(0.15, 0.4, vHeadW);
     // brows
     float ex = abs(uEyeL.x - uHeadC.x), dx = abs(r.x) - ex, dy = p.y - uEyeL.y;
     float yc = 0.0195 + 0.0035 * sin(clamp((dx + 0.016) / 0.036, 0.0, 1.0) * 2.6) - max(dx - 0.012, 0.0) * 0.25;
     float hw = mix(0.0026, 0.0009, smoothstep(-0.012, 0.02, dx)) * mix(0.75, 1.0, uHairP.z);
-    float br = (1.0 - smoothstep(hw - 0.0006, hw + 0.0005, abs(dy - yc)))
+    float strand = 0.5 + 0.5 * sin((dx * 1.1 + dy * 0.9) * 4600.0 + hairN * 14.0);
+    float br = (1.0 - smoothstep(hw - 0.0014, hw + 0.0014, abs(dy - yc))) * (0.68 + 0.32 * strand)
       * smoothstep(-0.017, -0.013, dx) * (1.0 - smoothstep(0.016, 0.021, dx)) * step(0.15, n.z) * step(uEyeL.z - 0.03, p.z);
     // beard
     float bd = 0.0;
@@ -437,6 +439,13 @@ const SHADER_COMMON_F = /* glsl */`
     vec3 w = pow(abs(normalize(n)), vec3(4.0));
     w /= (w.x + w.y + w.z);
     return texture2D(t, p.zy * s).rgb * w.x + texture2D(t, p.xz * s).rgb * w.y + texture2D(t, p.xy * s).rgb * w.z;
+  }
+  // one lookup on the plane the skin faces most: plenty for pores and weave, a third of the cost
+  vec3 oneS(sampler2D t, vec3 p, vec3 n, float s) {
+    vec3 a = abs(n), dx = dFdx(p) * s, dy = dFdy(p) * s; p *= s;
+    if (a.x > a.y && a.x > a.z) return textureGrad(t, p.zy, dx.zy, dy.zy).rgb;
+    if (a.y > a.z) return textureGrad(t, p.xz, dx.xz, dy.xz).rgb;
+    return textureGrad(t, p.xy, dx.xy, dy.xy).rgb;
   }
   float triH(sampler2D t, vec3 p, vec3 n, float s) {
     vec3 w = pow(abs(normalize(n)), vec3(4.0));
@@ -494,8 +503,10 @@ function makeBodyMaterial(U) {
         float hairPx = 0.0;
         float trimM = clothM * (1.0 - smoothstep(0.009, 0.0115, vCloth));
         vec3 tex = triS(tMuscle, vL, vLN, 1.6);
-        vec3 pore = triS(tMuscle, vL, vLN, 7.0);
-        float hW = triH(tWeave, vL, vLN, 15.0);
+        vec3 pore = oneS(tMuscle, vL, vLN, 7.0);
+        vec3 fineT = oneS(tMuscle, vL, vLN, 31.0);
+        float eyeM = step(5.0, length(vFib)), lipM = 0.0, lidM = 0.0, seamM = 0.0;
+        float hW = oneS(tWeave, vL, vLN, 15.0).r;
         // skin: soft tone variation, warmer where blood is close to the surface (cheeks, knuckles, elbows)
         // flush in the skin's own hue (red for natural tones, deeper blue for blue skin, ...), never a muddy cast
         float warmth = clamp(vTendon * 0.5 + (1.0 - vAO2) * 0.2, 0.0, 1.0);
@@ -503,12 +514,35 @@ function makeBodyMaterial(U) {
         float sl = dot(skin, vec3(0.2126, 0.7152, 0.0722));
         vec3 vivid = max(mix(vec3(sl), skin, mix(1.22, 1.45, uSkinFx)), 0.0);
         skin = mix(skin, vivid * mix(0.95, 0.9, uSkinFx), mix(0.08, 0.18, uSkinFx) + 0.3 * warmth);
+        // blotches and pores: real skin is never one flat colour
+        float mott = (tex.b - 0.5) * 0.7 + (tex.g - 0.5) * 0.5;
+        skin *= 1.0 + mott * 0.16 + (fineT.g - 0.5) * 0.10;
+        skin = mix(skin, skin * vec3(1.05, 0.88, 0.84), clamp(0.35 + mott * 1.4, 0.0, 1.0) * (1.0 - uSkinFx) * 0.5);
+        if (vFaceW > 0.4) {
+          vec3 q = vL / uUnit - uHeadC; q.x = abs(q.x);
+          float front = smoothstep(0.02, 0.07, q.z);
+          float flush = exp(-dot(vec2(q.x - 0.043, q.y + 0.036) / 0.019, vec2(q.x - 0.043, q.y + 0.036) / 0.019)) + 0.7 * exp(-dot(vec2(q.x, q.y + 0.038) / 0.012, vec2(q.x, q.y + 0.038) / 0.012));
+          skin = mix(skin, skin * vec3(1.12, 0.78, 0.72), flush * front * 0.55 * (1.0 - uSkinFx));
+          // lips
+          float ly = q.y + 0.0716, lw = 1.0 - pow(q.x / 0.0255, 2.0);
+          float up = 0.0072 * max(lw, 0.0) * (1.0 - 0.22 * exp(-pow(q.x / 0.0035, 2.0))), lo = 0.0092 * sqrt(max(lw, 0.0));
+          lipM = smoothstep(0.0, 0.0016, ly > 0.0 ? up - ly : lo + ly) * front * step(q.x, 0.0255);
+          skin = mix(skin, mix(skin * vec3(0.92, 0.55, 0.52), skin * vec3(1.0, 0.7, 0.8), uSkinFx), lipM * 0.72);
+          seamM = exp(-pow(ly / 0.0013, 2.0)) * front * step(q.x, 0.0255);
+          skin *= 1.0 - 0.78 * seamM;
+          // lash line and the soft shade around the eyes
+          vec3 ec = uEyeL; vec3 pe = vL / uUnit; pe.x = abs(pe.x - uHeadC.x) + uHeadC.x; ec.x = abs(ec.x - uHeadC.x) + uHeadC.x;
+          float er = length(pe - ec), upper = smoothstep(-0.003, 0.002, pe.y - ec.y);
+          lidM = (1.0 - smoothstep(0.0140, 0.0157, er)) * mix(0.35, 1.0, upper) * front;
+          skin = mix(skin, skin * vec3(0.72, 0.6, 0.58), (1.0 - smoothstep(0.014, 0.024, er)) * front * 0.38);
+          skin = mix(skin, vec3(0.018, 0.011, 0.008), lidM * 0.9);
+        }
         skin = mix(skin, uHair, vHair);
         {
+          hairN = fineT.g;
           vec3 hh = headHair(vL / uUnit, vLN);
-          vec3 fineT = triS(tMuscle, vL, vLN, 31.0);
           float speck = smoothstep(0.3, 0.8, fineT.g + fineT.r * 0.5);
-          skin = mix(skin, uHair, hh.x * (uHairP.x > 1.5 ? mix(0.9, 1.0, speck) : mix(0.72, 0.95, speck)));
+          skin = mix(skin, uHair, hh.x * (uHairP.x > 1.5 ? mix(0.9, 1.0, speck) : mix(0.87, 0.97, speck)));
           skin = mix(skin, uHair, hh.y * mix(0.6, 1.0, speck));
           skin = mix(skin, uHair * 1.15, hh.z * mix(0.25, 0.55, speck) * (uHairP.w > 1.5 ? 1.6 : 1.0));
           hairPx = max(hh.x, max(hh.y, hh.z));
@@ -516,7 +550,7 @@ function makeBodyMaterial(U) {
         float hFib = pore.r;
         float shirt = step(0.5, vTop);
         vec3 base = mix(uFabric, uShirt, shirt);
-        vec3 fabric = mix(base * (0.93 + 0.14 * hW), mix(base * 0.62, uStripe, 0.5), trimM);
+        vec3 fabric = mix(base * (0.86 + 0.28 * hW), mix(base * 0.62, uStripe, 0.62), trimM);
         fabric = mix(fabric, uStripe, (1.0 - smoothstep(0.35, 0.5, abs(vTop - 0.5))) * 0.8); // hem where shirt meets pants
         float logoM = smoothstep(0.72, 0.95, vTen);
         float stripeM = smoothstep(0.2, 0.45, vTen) * (1.0 - logoM);
@@ -525,10 +559,25 @@ function makeBodyMaterial(U) {
         float shoeM = clamp(vShoe + vSole, 0.0, 1.0);
         vec3 shoeC = mix(uShoe * (0.94 + 0.12 * hW), uSoleC, step(vShoe, vSole));
         skin = mix(skin, shoeC, shoeM);
-        diffuseColor.rgb = mix(skin, fabric, clothM) * mix(1.0, vAO2, 0.18 * uAOAmt * (1.0 - 0.7 * clothM));
+        fabric = max(fabric, vec3(0.017, 0.016, 0.017)) * (0.9 + 0.2 * tex.g);
+        if (eyeM > 0.5) {
+          vec3 ed = normalize(vFib); float an = acos(clamp(ed.z, -1.0, 1.0)), th = atan(ed.y, ed.x);
+          float ir = clamp((an - 0.17) / 0.29, 0.0, 1.0);
+          float ray = 0.5 + 0.5 * sin(th * 46.0 + sin(th * 17.0) * 2.0);
+          vec3 iris = mix(vec3(0.20, 0.085, 0.028), vec3(0.075, 0.03, 0.012), ir) * (0.75 + 0.6 * ray * (1.0 - ir));
+          iris = mix(iris, vec3(0.010, 0.006, 0.004), smoothstep(0.72, 1.0, ir));
+          iris = mix(vec3(0.002), iris, smoothstep(0.155, 0.185, an));
+          vec3 scl = mix(vec3(0.66, 0.60, 0.56), vec3(0.52, 0.30, 0.25), smoothstep(0.75, 1.25, an));
+          skin = mix(iris, scl, smoothstep(0.455, 0.49, an)) * (1.0 - 0.62 * smoothstep(0.10, 0.42, ed.y));
+          vivid = vec3(0.0);
+        }
+        diffuseColor.rgb = mix(skin, fabric, clothM) * mix(1.0, vAO2, 0.62 * uAOAmt * (1.0 - 0.7 * clothM));
         vec3 skinGlow = vivid * (1.0 - clothM) * (1.0 - max(vHair, hairPx)) * (1.0 - shoeM);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor + (tex.b - 0.5) * 0.06, 0.3, 1.0);
+        roughnessFactor += (fineT.b - 0.5) * 0.22 + (0.5 - pore.r) * 0.10 - 0.03;
+        roughnessFactor = mix(roughnessFactor, 0.36, lipM * 0.8);
+        roughnessFactor = mix(roughnessFactor, 0.06, eyeM);
         roughnessFactor = mix(roughnessFactor, 0.74 - 0.06 * hW, clothM);
         roughnessFactor = mix(roughnessFactor, 0.5, trimM);
         roughnessFactor = mix(roughnessFactor, 0.85, max(vHair, hairPx));
@@ -536,21 +585,23 @@ function makeBodyMaterial(U) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           vec2 fb = fibres(vL, vLN, vFib, tex.g);
-          float hSkin = (fb.y * 0.045 + (tex.r - 0.5) * 0.025) * uFiber * (1.0 - vTendon) * (1.0 - vHair); // clean skin, faint fibre
+          float hSkin = (fb.y * 0.045 + (tex.r - 0.5) * 0.025) * uFiber * (1.0 - vTendon) * (1.0 - vHair) + (fineT.r - 0.5) * 0.055 + (pore.g - 0.5) * 0.05; // fine pores over faint fibre
+          hSkin *= 1.0 - eyeM;
           float h = mix(hSkin + tex.r * 0.05 * vHair, hW * 0.08, max(clothM, shoeM * 0.4));
           normal = perturbAgon(-vViewPosition, normal, vec2(dFdx(h), dFdy(h)) * 0.0012, faceDirection); // h is unitless; ~1 mm relief
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float pulse = 0.85 + 0.15 * sin(uTime * 5.0);
         totalEmissiveRadiance += uHi * vAct * pulse * mix(1.15, 0.9, clothM); // glow carries through clothing so muscles read as one shape
-        totalEmissiveRadiance += skinGlow * 0.045;
+        totalEmissiveRadiance += skinGlow * 0.045 + skin * eyeM * 0.10;   // lids shade the eyes completely: give them their own soft light
         diffuseColor.rgb = mix(diffuseColor.rgb, uHi * 0.6, vAct * mix(0.35, 0.32, clothM));`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         #ifdef USE_CLEARCOAT
+          material.clearcoat = mix(material.clearcoat, 1.0, eyeM); material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.03, eyeM);
           material.clearcoat *= (1.0 - clothM) * (1.0 - max(vHair, hairPx)) * (1.0 - shoeM);
         #endif
         #ifdef USE_SHEEN
-          material.sheenColor *= mix(vec3(1.0), normalize(vivid + 0.001) * 1.2, 0.7) * (1.0 - clothM * 0.9) * (1.0 - vHair * 0.7) * (1.0 - shoeM);
+          material.sheenColor *= (1.0 - eyeM) * mix(vec3(1.0), normalize(vivid + 0.001) * 1.2, 0.7) * (1.0 - clothM * 0.9) * (1.0 - vHair * 0.7) * (1.0 - shoeM);
         #endif`)
       .replace('#include <aomap_fragment>', `{
         float ambientOcclusion = mix(1.0, vAO2 * vAO2, uAOAmt);
@@ -559,7 +610,16 @@ function makeBodyMaterial(U) {
         reflectedLight.directDiffuse *= mix(1.0, vAO2, 0.3 * uAOAmt);
         // wrap light: a little light bleeds past the shadow line, like real skin, keeping colours rich
         reflectedLight.indirectDiffuse += skinGlow * diffuseColor.rgb * 0.08;
-        reflectedLight.directSpecular *= mix(1.0, vAO2, 0.6 * uAOAmt);
+        reflectedLight.directSpecular *= mix(1.0, vAO2, 0.8 * uAOAmt) * (1.0 - 0.95 * seamM);
+        reflectedLight.indirectSpecular *= 1.0 - 0.95 * seamM; reflectedLight.directDiffuse *= 1.0 - 0.5 * seamM;
+        #if NUM_DIR_LIGHTS > 0
+        {
+          float ndl = dot(normal, directionalLights[0].direction), ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+          float term = smoothstep(-0.35, 0.05, ndl) * (1.0 - smoothstep(0.05, 0.5, ndl)), bare = (1.0 - clothM) * (1.0 - max(vHair, hairPx)) * (1.0 - shoeM) * (1.0 - eyeM);
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.17, 0.045, 0.018) * term * bare * (1.0 - uSkinFx * 0.8);
+          reflectedLight.directDiffuse += vec3(0.05, 0.038, 0.03) * pow(1.0 - ndv, 3.0) * clothM;
+        }
+        #endif
       }`);
   };
   return m;
@@ -1152,30 +1212,30 @@ function makeEngine() {
   renderer.toneMappingExposure = 0.95;
   renderer.shadowMap.enabled = true;
   // phones: plain PCF (one lookup pattern instead of the soft kernel), refreshed every other frame
-  renderer.shadowMap.type = mobile ? T.PCFShadowMap : T.PCFSoftShadowMap;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
 
   const scene = new T.Scene();
   scene.environment = studioEnvironment(renderer);
-  scene.environmentIntensity = 0.55;
+  scene.environmentIntensity = 0.46;
   const camera = new T.PerspectiveCamera(26, 1, 0.1, 30);
 
   // ---- 3-point studio rig (fixed to the camera's world, so the model turns through the light)
-  const key = new T.DirectionalLight(0xfff4e8, 2.4);          // soft overhead key
-  key.position.set(1.1, 4.2, 2.4);
+  const key = new T.DirectionalLight(0xfff1e2, 2.7);          // soft overhead key
+  key.position.set(-1.7, 3.6, 2.7);
   key.castShadow = true;
-  key.shadow.mapSize.set(mobile ? 512 : 2048, mobile ? 512 : 2048);
+  key.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
   Object.assign(key.shadow.camera, { left: -1.4, right: 1.4, top: 1.4, bottom: -1.4, near: 1, far: 9 });
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.02;
   key.shadow.radius = 4;
   key.target.position.set(0, 0.9, 0);
-  const fill = new T.DirectionalLight(0xffeee2, 0.55);         // soft neutral-warm fill
-  fill.position.set(-3.2, 1.4, 1.8);
-  const rim = new T.DirectionalLight(0xffb27a, 0.6);           // faint warm edge rim (strong orange read as cracks at the shoulders)
+  const fill = new T.DirectionalLight(0xffd9bd, 0.38);         // soft neutral-warm fill
+  fill.position.set(3.2, 1.2, 1.9);
+  const rim = new T.DirectionalLight(0xffc08a, 1.1);           // faint warm edge rim (strong orange read as cracks at the shoulders)
   rim.position.set(-1.3, 2.1, -3.6);
-  const rim2 = new T.DirectionalLight(0xdfe8ff, 1.8);         // soft neutral back light
-  rim2.position.set(2.2, 1.6, -2.6);
+  const rim2 = new T.DirectionalLight(0xff9a55, 2.9);         // soft neutral back light
+  rim2.position.set(2.1, 1.7, -3.0);
   scene.add(key, key.target, fill, rim, rim2);
 
   const shared = {
@@ -1197,7 +1257,7 @@ function makeEngine() {
     uDefDepth: { value: 0 },
     uBoneHead: { value: -1 }, uBoneJaw: { value: -1 }, uBoneNeck: { value: -1 },
     uHeadC: { value: new T.Vector3() }, uEyeL: { value: new T.Vector3() }, uHairP: { value: new T.Vector4() },
-    tMuscle: { value: muscleTextureSet(mobile ? 512 : 1024) },
+    tMuscle: { value: muscleTextureSet(1024) },
     uTendon: { value: new T.Color('#EDE8DE') },
     tWeave: { value: weaveTexture() },
   };
@@ -1246,7 +1306,7 @@ function makeEngine() {
     stage, fx, pad, edge, bar, groups, key,
     B: null, F: null, meshes: [], lookKey: '', anchors: {},
     J: null, yaw: 0.35, yawVel: 0, dragging: false, lastDrag: 0, camDist: 6, camY: 0.95, padScale: 1, zoom: 1, detail: 1,
-    visible: true, w: 0, h: 0, dpr: Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2), slow: 0, frames: 0, mobile, lastDraw: 0, qTier: 0,
+    visible: true, w: 0, h: 0, dpr: Math.min(window.devicePixelRatio || 1, mobile ? 2.5 : 2), slow: 0, frames: 0, mobile, lastDraw: 0, qTier: 0,
     clock: performance.now(), raf: 0, cycleRegion: 0, layerRects: null, layerAt: 0,
   };
 
@@ -1642,9 +1702,41 @@ function setupGLB(scene) {
   return glb;
 }
 
+/** The base mesh has undersized eyeballs deep in the sockets: grow them to meet the lids. Returns vertex → direction from the eye's centre. */
+function fullSizeEyes(mesh) {
+  const g = mesh.geometry, bones = mesh.skeleton.bones, out = new Map();
+  const ids = ['eyel', 'eyer'].map(k => bones.findIndex(b => b.name.toLowerCase().replace(/[^a-z]/g, '') === k));
+  if (ids.some(i => i < 0)) return out;
+  const C = ids.map(i => new T.Vector3().setFromMatrixPosition(mesh.skeleton.boneInverses[i].clone().invert()));
+  const P = floatArray(g.attributes.position).slice(), N = floatArray(g.attributes.normal).slice(), SI = g.attributes.skinIndex, SW = g.attributes.skinWeight;
+  for (let i = 0; i < g.attributes.position.count; i++) {
+    let b = 0, w = -1;
+    for (let k = 0; k < 4; k++) if (SW.getComponent(i, k) > w) { w = SW.getComponent(i, k); b = SI.getComponent(i, k); }
+    const e = ids.indexOf(b); if (e < 0) continue;
+    const c = C[e], d = new T.Vector3(P[i * 3] - c.x, P[i * 3 + 1] - c.y, P[i * 3 + 2] - c.z), len = d.length();
+    if (len > 0.011 || len < 1e-5) continue;                 // already full size
+    d.divideScalar(len); out.set(i, d);
+    for (let k = 0; k < 3; k++) { P[i * 3 + k] = c.getComponent(k) + d.getComponent(k) * 0.0129; N[i * 3 + k] = d.getComponent(k); }
+  }
+  // the eyeballs' faces point inwards in the base mesh (you saw the inside of the far wall): turn them outwards
+  if (g.index) {
+    const ix = g.index.array, a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), at = (v, i) => v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+    for (let t = 0; t < ix.length; t += 3) {
+      const d = out.get(ix[t]); if (!d || !out.has(ix[t + 1]) || !out.has(ix[t + 2])) continue;
+      at(a, ix[t]); at(b, ix[t + 1]).sub(a); at(c, ix[t + 2]).sub(a);
+      const m = out.get(ix[t + 1]).clone().add(d).add(out.get(ix[t + 2]));
+      if (b.cross(c).dot(m) < 0) { const k = ix[t + 1]; ix[t + 1] = ix[t + 2]; ix[t + 2] = k; }
+    }
+    g.index.needsUpdate = true;
+  }
+  if (out.size) { g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); }
+  return out;
+}
+
 /** Per-vertex muscle group, growth, tendon and garment data for one skinned mesh of the model. */
 function bakeGLBMesh(glb, mesh, info) {
   const g = mesh.geometry;
+  const eyeDir = fullSizeEyes(mesh);
   const n = g.attributes.position.count;
   const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, nrmA = g.attributes.normal;
   const bones = mesh.skeleton.bones;
@@ -1774,6 +1866,7 @@ function bakeGLBMesh(glb, mesh, info) {
     grp[i * 2 + 1] = gw;
     const bd2 = boneDir[b1] || boneDir[0];
     fib[i * 3] = bd2.x; fib[i * 3 + 1] = bd2.y; fib[i * 3 + 2] = bd2.z;
+    const ed = eyeDir.get(i); if (ed) { fib[i * 3] = ed.x * 10; fib[i * 3 + 1] = ed.y * 10; fib[i * 3 + 2] = ed.z * 10; }
     const spec = GROWTH[group];
     if (spec) reg[i * 4 + REGION_SLOT[spec[0]]] = spec[1];
     NX[i] = nn.x; NZ[i] = nn.z;
@@ -1784,6 +1877,7 @@ function bakeGLBMesh(glb, mesh, info) {
       const s0 = glb.shoulder[sd], d = glb.elbow[sd].clone().sub(s0);
       tArm[i] = p.clone().sub(s0).dot(d.normalize());
     } else tArm[i] = seg === 'el' || seg === 'hd' ? 1 : 0;
+    if (ed) { part[i] = 5; reg[i * 4] = reg[i * 4 + 1] = reg[i * 4 + 2] = reg[i * 4 + 3] = 0; grp[i * 2] = GROUP_ID.base; grp[i * 2 + 1] = 0; } // eyes never grow, dent or wear clothes
   }
   const grp2 = new Float32Array(n * 2);
   // soften muscle-group borders: diffuse each group over the surface, so the workout glow fades in smoothly
@@ -1912,7 +2006,7 @@ function bakeDefinition(mesh, g, n, part, def, defG, ao) {
   const partW = [0, 1, 1, 1, 0.5, 0, 0];
   for (let i = 0; i < n; i++) def[i] = Math.min(1, 0.8 * groove[i] + 0.3 * Math.min(1, Math.max(0, cs[i] / kc))) * (partW[part[i]] ?? 0);
   const D2 = smooth(def, 1);
-  for (let i = 0; i < n; i++) { def[i] = Math.min(1, D2[i] * 1.1); ao[i] = 1 - 0.3 * def[i]; }
+  for (let i = 0; i < n; i++) { def[i] = Math.min(1, D2[i] * 1.1); ao[i] = 1 - 0.5 * def[i]; }
   // gradient on the surface, so the vertex shader can tilt normals into the grooves
   for (let i = 0; i < n; i++) {
     const ns = NB[i], o = i * 3; let gx = 0, gy = 0, gz = 0;
@@ -2630,7 +2724,7 @@ function glbCloth(glb, look) {
     const neckLow = nk.y - 0.035, sleeve = 0.15;
     for (let i = 0; i < Y.length; i++) {
       const y = Y[i], c = part[i];
-      const crew = Math.max(neckLow - y, Math.hypot(X[i] - nk.x, Z[i] - nk.z) - (Z[i] < nk.z ? 0.058 : 0.085)); // crew neck, higher at the back so the traps are covered
+      const crew = Math.max(neckLow - y, Math.min(Math.hypot(X[i] - nk.x, Z[i] - nk.z) - (Z[i] < nk.z ? 0.058 : 0.085), neckLow + 0.04 - y)); // crew neck, higher at the back so the traps are covered
       let dShirt = -1, dPants = -0.05;
       if (c === 1) { dShirt = tee ? Math.min(y - waist, crew) : -1; dPants = Math.min(waist - y, y - hem); }
       else if (c === 2) dPants = Math.min(waist - y, y - hem);
@@ -3112,9 +3206,10 @@ function resize() {
   wake(600);
   const w = state.el.clientWidth, h = state.el.clientHeight;
   if (!w || !h) return;
-  if (w === E.w && h === E.h && E.dpr === E.sizedDpr) return;   // nothing changed: skip the costly buffer re-allocation
-  E.w = w; E.h = h; E.sizedDpr = E.dpr;
-  E.renderer.setPixelRatio(E.dpr);
+  const dpr = E.mobile && state.mode === 'train' ? Math.min(E.dpr, 1.75) : E.dpr;
+  if (w === E.w && h === E.h && dpr === E.sizedDpr) return;   // nothing changed: skip the costly buffer re-allocation
+  E.w = w; E.h = h; E.sizedDpr = dpr;
+  E.renderer.setPixelRatio(dpr);
   E.renderer.setSize(w, h, false);
   E.camera.aspect = w / h;
   E.camera.updateProjectionMatrix();
@@ -3245,11 +3340,11 @@ function frameTick() {
   E.def = (E.def ?? E.defT) + (E.defT - (E.def ?? E.defT)) * kg;
   // striation depth and groove contrast sharpen with strength level / tiers
   E.shared.uFiber.value = (0.35 + 0.75 * E.def) * E.detail;
-  E.shared.uAOAmt.value = clamp((0.22 + 0.3 * E.def) * E.detail, 0, 1);
+  E.shared.uAOAmt.value = clamp((0.5 + 0.35 * E.def) * E.detail, 0, 1);
   // visible muscle separation: deeper with strength, shallower with body fat
   const ph = state.physique || {};
   const lean = clamp(1 - 0.75 * (ph.weightUp || 0) + 0.25 * (ph.weightDown || 0), 0.2, 1.2);
-  E.shared.uDefDepth.value = (0.0016 + 0.0034 * Math.min(1.45, Math.max(E.def, ph.muscleUp || 0))) * lean * E.detail; // model units are metres
+  E.shared.uDefDepth.value = (0.0030 + 0.0036 * Math.min(1.45, Math.max(E.def, ph.muscleUp || 0))) * lean * E.detail; // model units are metres
   const bs = 1 + E.J.breath * 0.006;
   E.B.chest.scale.set(bs, 1 + E.J.breath * 0.003, bs);
 
