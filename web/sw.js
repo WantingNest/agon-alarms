@@ -14,7 +14,7 @@
    Bump VERSION whenever you change any app file.
    ========================================================= */
 
-const VERSION = 'agon-v185';
+const VERSION = 'agon-v186';
 const APP_CACHE = `${VERSION}-app`;
 const CDN_CACHE = `${VERSION}-cdn`;
 
