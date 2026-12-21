@@ -20,20 +20,20 @@ jobs:
         run: |
           cd shortcut
           set +e
-          shortcuts sign --mode anyone --input "Agon Alarms.unsigned.shortcut" --output "Agon Alarms.shortcut" 2>&1 | tail -5
-          if [ ! -s "Agon Alarms.shortcut" ]; then
+          shortcuts sign --mode anyone --input "AgonWeekly.unsigned.shortcut" --output "AgonWeekly.shortcut" 2>&1 | tail -5
+          if [ ! -s "AgonWeekly.shortcut" ]; then
             echo "Apple's signer unavailable here; trying HubSign"
             curl -sS -f -X POST "https://hubsign.routinehub.services/sign" \
-              -F "shortcut=@Agon Alarms.unsigned.shortcut" -F "shortcutName=Agon Alarms" -o "Agon Alarms.shortcut"
+              -F "shortcut=@AgonWeekly.unsigned.shortcut" -F "shortcutName=AgonWeekly" -o "AgonWeekly.shortcut"
             echo "curl exit $?"
           fi
           ls -la
-          head -c 8 "Agon Alarms.shortcut" | xxd
+          head -c 8 "AgonWeekly.shortcut" | xxd
       - name: Publish next to the website
         run: |
-          test -s "shortcut/Agon Alarms.shortcut"
-          cp "shortcut/Agon Alarms.shortcut" web/agon-alarms.shortcut
+          test -s "shortcut/AgonWeekly.shortcut"
+          cp "shortcut/AgonWeekly.shortcut" web/AgonWeekly.shortcut
           git config user.name "Agon bot"; git config user.email "bot@users.noreply.github.com"
-          git add web/agon-alarms.shortcut
+          git add web/AgonWeekly.shortcut
           git commit -m "Signed Agōn Alarms Shortcut" || echo "unchanged"
           git push

@@ -4975,11 +4975,11 @@ function renderPushBtn() {
 }
 
 /* ---------- Alarms in the phone's Clock app ----------
-   iPhone: a one-time Shortcut ("Agon Alarms") turns today's schedule into Clock alarms, which ring on silent with Agōn
+   iPhone: a one-time Shortcut ("AgonWeekly") turns today's schedule into Clock alarms, which ring on silent with Agōn
    closed. Android: each item opens the Clock app with the alarm filled in. The coach's voice can be downloaded as a
    sound file to pick as the alarm tone. */
 const isAndroid = () => /Android/i.test(navigator.userAgent);
-const SHORTCUT = 'Agon Alarms';
+const SHORTCUT = 'AgonWeekly'; // must equal the .shortcut file name
 function clockItems() {
   const now = nowMinutes();
   return todaysSchedule().map(x => {
@@ -5118,9 +5118,18 @@ function weekClockItems() {
   });
   return [...map.values()].sort((a, b) => a.at - b.at).slice(0, 60);
 }
-/** Runs the "Agon Alarms" Shortcut: it deletes the old Agōn alarms, then adds this week's repeating ones. */
+/** Weekday sets the Shortcut knows; anything else is split into these (Mon+Tue → mon, tue). */
+function dayCodes(days) {
+  let left = new Set(days.map(d => d.slice(0, 3).toLowerCase())); const out = [];
+  for (const [code, set] of [['daily', 'mon tue wed thu fri sat sun'], ['weekdays', 'mon tue wed thu fri'], ['mwf', 'mon wed fri'], ['tth', 'tue thu'], ['weekend', 'sat sun']]) {
+    const need = set.split(' ');
+    if (need.every(d => left.has(d))) { out.push(code); need.forEach(d => left.delete(d)); }
+  }
+  return [...out, ...left];
+}
+/** Runs the "AgonWeekly" Shortcut: adds this week's repeating alarms, then deletes the previous Agōn ones. */
 function iosShortcutUrl(items) {
-  const text = items.map(x => `${fmtHM(x.at)}|${x.label.replace(/\|/g, '/')}|${x.days.join(',')}`).join('\n');
+  const text = items.flatMap(x => dayCodes(x.days).map(c => `${fmtHM(x.at)}|${x.label.replace(/\s*[|\n]\s*/g, ' / ')}|${c}`)).join('\n');
   return `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT)}&input=text&text=${encodeURIComponent(text)}`;
 }
 function ensureClockSheet() {
@@ -5147,7 +5156,7 @@ function openClockSheet() {
     ${list}
     ${ios ? `<ol class="clk-steps">
         <li><span class="aa-n">1</span><div><b>First time only:</b> get the Shortcut, then tap <b>Add Shortcut</b>.
-          <a class="btn btn-secondary btn-block" style="margin-top:8px" href="./agon-alarms.shortcut" target="_blank" rel="noopener">Get the Agōn Alarms Shortcut</a></div></li>
+          <a class="btn btn-secondary btn-block" style="margin-top:8px" href="./AgonWeekly.shortcut" target="_blank" rel="noopener">Get the Agōn Alarms Shortcut</a></div></li>
         <li><span class="aa-n">2</span><div>Come back here and tap <b>Set my weekly alarms</b>. Tap <b>Allow</b> when iPhone asks.
           ${week.length ? `<a class="btn btn-go btn-block" style="margin-top:8px" href="${iosShortcutUrl(week)}" data-weekset>Set my weekly alarms (${week.length})</a>` : '<span class="hint">Your weekly routine is empty.</span>'}</div></li>
       </ol>
