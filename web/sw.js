@@ -14,7 +14,7 @@
    Bump VERSION whenever you change any app file.
    ========================================================= */
 
-const VERSION = 'agon-v193';
+const VERSION = 'agon-v194';
 const APP_CACHE = `${VERSION}-app`;
 const CDN_CACHE = `${VERSION}-cdn`;
 
@@ -40,6 +40,12 @@ const APP_SHELL = [
   './fonts/Geist.woff2',
   './fonts/GeistMono.woff2',
   './avatar.js',
+  './art/home.webp',
+  './art/routine.webp',
+  './art/coach.webp',
+  './art/session.webp',
+  './art/ranks.webp',
+  './art/profile.webp',
   './avatar-svg.js',
   './vendor/three.module.min.js',
   './vendor/GLTFLoader.js',

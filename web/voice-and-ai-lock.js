@@ -11,8 +11,8 @@ const el = (tag, cls, html) => { const e = D.createElement(tag); if (cls) e.clas
 
 /* ---------------- scoped styles ---------------- */
 const CSS = `
-.avl-pill{display:inline-flex;flex-direction:column;align-self:center;width:30px;height:46px;border-radius:12px;border:1px solid #ffffff1f;background:#12141D;overflow:hidden;flex:0 0 auto}
-.avl-pill button{all:unset;cursor:pointer;display:grid;place-items:center;width:100%;flex:1;font-size:12px;color:#E8EAF2}
+.avl-pill{display:inline-flex;flex-direction:column;align-self:center;width:30px;height:46px;border-radius:12px;border:1px solid #ffffff1f;background:#181312;overflow:hidden;flex:0 0 auto}
+.avl-pill button{all:unset;cursor:pointer;display:grid;place-items:center;width:100%;flex:1;font-size:12px;color:#fbe7d8}
 .avl-pill button+button{border-top:1px solid #ffffff14}
 .avl-pill button:active{background:color-mix(in srgb,var(--accent,#00E5FF) 18%,transparent)}
 .avl-pill.muted [data-avl=mute]{color:#FF5722}
@@ -23,13 +23,13 @@ const CSS = `
 .ail-glass span{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;font:700 11px/1 system-ui,sans-serif;letter-spacing:.04em;
   color:#fff;background:#12141Df2;border:1px solid color-mix(in srgb,var(--accent,#00E5FF) 50%,transparent);box-shadow:0 0 18px color-mix(in srgb,var(--accent,#00E5FF) 25%,transparent);white-space:nowrap}
 .ail-modal{position:fixed;inset:0;z-index:400;display:grid;place-items:end center;background:#090A0Fb3;animation:ailIn .2s ease}
-.ail-sheet{width:min(460px,100%);padding:22px 20px calc(22px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;background:#12141D;border:1px solid #ffffff14;color:#E8EAF2;font-family:system-ui,sans-serif}
-.ail-sheet h2{margin:0 0 6px;font-size:20px}.ail-sheet p{margin:0 0 16px;color:#A8AEC2;font-size:14px;line-height:1.45}
+.ail-sheet{width:min(460px,100%);padding:22px 20px calc(22px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;background:#181312;border:1px solid #ffffff14;color:#fbe7d8;font-family:system-ui,sans-serif}
+.ail-sheet h2{margin:0 0 6px;font-size:20px}.ail-sheet p{margin:0 0 16px;color:#bbaca0;font-size:14px;line-height:1.45}
 .ail-cta{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;padding:16px;border-radius:16px;text-align:center;font:800 15px/1 system-ui;letter-spacing:.04em;
-  background:var(--accent,#00E5FF);color:#090A0F;box-shadow:0 0 24px color-mix(in srgb,var(--accent,#00E5FF) 40%,transparent)}
-.ail-cta[disabled]{opacity:.5;pointer-events:none}.ail-x{all:unset;cursor:pointer;display:block;margin:12px auto 0;color:#A8AEC2;font-size:13px}
+  background:var(--accent,#00E5FF);color:#0c0a09;box-shadow:0 0 24px color-mix(in srgb,var(--accent,#00E5FF) 40%,transparent)}
+.ail-cta[disabled]{opacity:.5;pointer-events:none}.ail-x{all:unset;cursor:pointer;display:block;margin:12px auto 0;color:#bbaca0;font-size:13px}
 .ail-bar{height:8px;border-radius:99px;background:#ffffff12;overflow:hidden;margin:0 0 8px}.ail-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#FF5722,var(--accent,#00E5FF));transition:width .3s}
-.ail-meta{display:flex;justify-content:space-between;font-size:12px;color:#A8AEC2;margin-bottom:14px}
+.ail-meta{display:flex;justify-content:space-between;font-size:12px;color:#bbaca0;margin-bottom:14px}
 @keyframes ailIn{from{opacity:0}}`;
 const injectStyles = () => { if (D.getElementById('avl-style')) return; const s = el('style'); s.id = 'avl-style'; s.textContent = CSS; D.head.append(s); };
 
@@ -123,7 +123,7 @@ function lockAll() {
     if (t.classList.contains('ail-locked')) return;
     t.classList.add('ail-locked');
     const small = t.matches('.seg-btn, [data-labtab], .chip');   // tabs and chips: just the key, the full label won't fit
-    const g = el('div', 'ail-glass', small ? '<span aria-label="Locked: download offline AI to unlock">🔑</span>' : '<span>🔑 Download Offline AI to Unlock</span>');
+    const g = el('div', 'ail-glass', small ? '<span aria-label="Locked: download offline AI to unlock"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7.5 11V8a4.5 4.5 0 0 1 9 0v3" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="5" y="11" width="14" height="9.5" rx="2.5" fill="currentColor"/></svg></span>' : '<span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7.5 11V8a4.5 4.5 0 0 1 9 0v3" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="5" y="11" width="14" height="9.5" rx="2.5" fill="currentColor"/></svg> Download Offline AI to Unlock</span>');
     g.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); openModal(); }, true);
     t.append(g);
   });
@@ -137,7 +137,7 @@ function openModal() {
   if (aiReady()) return unlockAll();
   closeModal();
   modal = el('div', 'ail-modal', `<div class="ail-sheet" role="dialog" aria-modal="true" aria-labelledby="ail-h">
-    <h2 id="ail-h">🔑 Unlock Custom AI</h2>
+    <h2 id="ail-h">Unlock Custom AI</h2>
     <p>Custom directives and coach chat run on an AI model stored on this phone. Download it once (Wi-Fi recommended) and it works offline. Instant workouts stay free and unlocked.</p>
     <div class="ail-bar" hidden><i></i></div><div class="ail-meta" hidden><span data-t>Preparing…</span><b data-p>0%</b></div>
     <button class="ail-cta" data-go>DOWNLOAD OFFLINE AI (~1.1 GB)</button><button class="ail-x" data-x>Not now</button></div>`);

@@ -6,16 +6,16 @@
 
 const CSS = `
 .ag-hr{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:999px;border:1px solid rgba(0,229,255,.28);
-  background:#12141D;color:#00E5FF;font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;
+  background:#181312;color:#00E5FF;font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;
   letter-spacing:.06em;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .2s,box-shadow .2s}
 .ag-hr:hover{border-color:#00E5FF}
 .ag-hr:focus-visible{outline:2px solid #00E5FF;outline-offset:2px}
 .ag-hr .h{font-size:12px;line-height:1}
-.ag-hr.live{border-color:rgba(255,87,34,.5);color:#E8F6FF}
+.ag-hr.live{border-color:rgba(255,87,34,.5);color:#ffefdf}
 .ag-hr.live .h{animation:ag-beat var(--ag-beat,.8s) ease-in-out infinite}
 .ag-hr.live b{color:#FF5722;font-weight:700}
 .ag-hr .z{color:#00E5FF}.ag-hr .d{opacity:.45}
-.ag-hr.wait{color:#9aa3b2;border-style:dashed}
+.ag-hr.wait{color:#ada095;border-style:dashed}
 .ag-hr.wait .h{animation:ag-blink 1s steps(2) infinite}
 @keyframes ag-beat{0%,100%{transform:scale(1)}20%{transform:scale(1.28)}40%{transform:scale(.95)}}
 @keyframes ag-blink{50%{opacity:.3}}
@@ -165,14 +165,14 @@ function render() {
   el.className = `ag-hr${S.state === 'live' && S.bpm ? ' live' : S.state === 'wait' ? ' wait' : ''}`;
   if (S.state === 'live' && S.bpm) {
     el.style.setProperty('--ag-beat', `${Math.max(0.3, 60 / S.bpm)}s`);
-    el.innerHTML = `<span class="h" aria-hidden="true">❤️</span><b>${S.bpm}</b><span class="lbl">&nbsp;BPM</span><span class="d">•</span><span class="z">Z${S.zone || 1}</span>` +
+    el.innerHTML = `<span class="h" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z" fill="#FF7A1A"/></svg></span><b>${S.bpm}</b><span class="lbl">&nbsp;BPM</span><span class="d">•</span><span class="z">Z${S.zone || 1}</span>` +
       (S.hrv != null ? `<span class="d lbl">•</span><span class="lbl">HRV ${S.hrv}ms</span>` : '');
     el.setAttribute('aria-label', `Heart rate ${S.bpm} beats per minute, zone ${S.zone || 1}${S.hrv != null ? `, HRV ${S.hrv} milliseconds` : ''}. Tap to disconnect.`);
   } else if (S.state === 'wait') {
-    el.innerHTML = '<span class="h" aria-hidden="true">❤️</span><span class="lbl">LINKING…</span>';
+    el.innerHTML = '<span class="h" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z" fill="#FF7A1A"/></svg></span><span class="lbl">LINKING…</span>';
     el.setAttribute('aria-label', 'Connecting to heart-rate band');
   } else {
-    el.innerHTML = '<span class="h" aria-hidden="true">❤️</span><span class="lbl">PAIR BAND</span>';
+    el.innerHTML = '<span class="h" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z" fill="#FF7A1A"/></svg></span><span class="lbl">PAIR BAND</span>';
     el.setAttribute('aria-label', 'Pair a heart-rate band');
   }
 }

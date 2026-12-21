@@ -1,7 +1,7 @@
 /* Agōn — avatar-enhancer.js
    Zero-conflict FX layer: physique scaling from stats + live muscle thermal glow.
    Wraps E.renderer.render once, so it runs after avatar.js has set its own per-frame state. */
-const OBSIDIAN = '#090A0F', CYAN = '#FF7A1A', EMBER = '#FF5722'; // OBSIDIAN kept for palette parity
+const OBSIDIAN = '#0c0a09', CYAN = '#FF7A1A', EMBER = '#FF5722'; // OBSIDIAN kept for palette parity
 const MAX_SCALE = 1.18, MUSCLE_MAX = 1.9;
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 const lerp = (a, b, t) => a + (b - a) * t;

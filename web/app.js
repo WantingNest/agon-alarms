@@ -232,7 +232,7 @@ const cleanTask = t => ({ name: String(t.name || 'Task').slice(0, 60), desc: Str
 const slotsOf = d => (Array.isArray(d) ? d : d ? [d] : []).filter(x => x && (x.sid || (x.task && x.task.name)))
   .map(x => (x.sid ? { sid: x.sid, start: +x.start || 0 } : { task: cleanTask(x.task), start: +x.start || 0 })).sort((a, b) => a.start - b.start);
 /** One day's items, workouts and everyday tasks alike, with what every view needs to draw them. */
-const TASK_COLOR = '#8EA6FF';
+const TASK_COLOR = '#E0B58A';
 const dayItems = (i, R = getRoutine()) => (R.on ? R.days[i] : []).map((slot, k) => {
   if (slot.task) return { slot, k, task: slot.task, title: slot.task.name, mins: slot.task.mins, color: TASK_COLOR };
   const s = findSession(slot.sid);
@@ -1831,10 +1831,10 @@ function dumbbellSVG(n, big = false) {
     }
   }
   return `<svg viewBox="0 0 100 40" class="db-art${big ? ' big' : ''}" style="--hi:${hi}" aria-hidden="true">
-    <defs><linearGradient id="dbg${big ? 'b' : 's'}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6fb"/><stop offset=".5" stop-color="#9aa3b5"/><stop offset="1" stop-color="#5b6274"/></linearGradient></defs>
+    <defs><linearGradient id="dbg${big ? 'b' : 's'}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6fb"/><stop offset=".5" stop-color="#aea095"/><stop offset="1" stop-color="#69605a"/></linearGradient></defs>
     <rect x="8" y="18" width="84" height="4" rx="2" fill="url(#dbg${big ? 'b' : 's'})"/>
     <rect x="30" y="16.4" width="40" height="7.2" rx="2.4" class="db-grip"/>
-    <rect x="${cx - 22 - 1.6}" y="14" width="1.6" height="12" rx=".8" fill="#c3c9d6"/><rect x="${cx + 22}" y="14" width="1.6" height="12" rx=".8" fill="#c3c9d6"/>
+    <rect x="${cx - 22 - 1.6}" y="14" width="1.6" height="12" rx=".8" fill="#d7c6b9"/><rect x="${cx + 22}" y="14" width="1.6" height="12" rx=".8" fill="#d7c6b9"/>
     ${plates}
   </svg>`;
 }
@@ -3830,7 +3830,7 @@ function renderLookEditor() {
   cs.value = L.skinHex || '#7FD9B5';
   cw.setAttribute('aria-pressed', String(L.color === 'custom'));
   $('#look-hi').innerHTML = Object.entries(HI_COLORS).map(([k, c]) =>
-    `<button class="swatch" data-look="hi" data-v="${k}" aria-pressed="${L.hi === k}" aria-label="${c.name} highlight"><i style="background:radial-gradient(circle at 35% 30%, #fff, ${c.c} 55%, #05070a)"></i>${c.name}</button>`).join('');
+    `<button class="swatch" data-look="hi" data-v="${k}" aria-pressed="${L.hi === k}" aria-label="${c.name} highlight"><i style="background:radial-gradient(circle at 35% 30%, #fff, ${c.c} 55%, #080606)"></i>${c.name}</button>`).join('');
   $('#look-depth').value = L.depth;
   syncAthlete();
 }
@@ -4626,6 +4626,7 @@ let currentView = 'home';
 function showView(name) {
   if (name !== 'calendar' && cal.editId) { cal.editId = null; renderCalendar(); }   // leaving the Routine tab ends editing a saved routine
   currentView = name;
+  $('#scenery').dataset.scene = ({ home: 'home', calendar: 'routine', coach: 'coach', fuel: 'coach', player: 'session', board: 'ranks', streak: 'ranks', focus: 'ranks', profile: 'profile' })[name] || 'session';
   $$('.view').forEach(v => v.classList.toggle('active', v.id === `view-${name}`));
   { const tabFor = TABS.includes(name) ? name : ({ focus: 'home', fuel: 'home', streak: 'home' })[name]; if (tabFor) $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.goto === tabFor)); }   // header pages light up Home
   window.scrollTo({ top: 0 });
