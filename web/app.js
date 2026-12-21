@@ -499,7 +499,10 @@ function initAI() {
     setProgress(0, 'Starting…');
     try { localStorage.setItem('agon_ai_starting', String(Date.now())); } catch { /* ignore */ }
     try {
-      await loadModel(modelId, r => setProgress(r.progress, r.text));
+      const fresh = !downloadedModels().includes(modelId), size = (Object.values(MODELS).find(m => m.f16 === modelId || m.f32 === modelId) || {}).size;
+      const bootName = fresh ? `Downloading AI${size ? ` (${size})` : ''}` : 'Starting the AI engine';
+      window.__boot?.ai(0.01, bootName);
+      await loadModel(modelId, r => { setProgress(r.progress, r.text); window.__boot?.ai(r.progress, bootName); });
       markDownloaded(modelId);
       setAIState('ready');
       toast('AI engine ready');
@@ -5236,6 +5239,8 @@ function registerSW() {
 /** Resolves when the loading screen has finished. */
 const whenLoaded = () => new Promise(r => (!window.__boot || window.__boot.over ? r() : document.addEventListener('agon:loaded', () => r(), { once: true })));
 
+const bootHalf = () => new Promise(r => (!window.__boot || window.__boot.half || window.__boot.over ? r() : ['agon:boot-half', 'agon:loaded'].forEach(e => document.addEventListener(e, () => r(), { once: true }))));
+
 async function init() {
   applyHoloColor();
   athlete.init();
@@ -5295,15 +5300,19 @@ let tabRaf = 0; new MutationObserver(() => { if (!tabRaf) tabRaf = requestAnimat
   window.__boot?.done('app');
   initVoice(audioCtx);
   // get the coach's voice ready once the app has settled (keeps startup smooth)
-  whenLoaded().then(() => setTimeout(() => (window.requestIdleCallback || setTimeout)(() => warmVoice(charOf())), 1200));
+  // the coach's voice loads behind the loading screen too; if it can't, nobody waits for it
+  const voiceIn = () => window.__boot?.done('voice');
+  loadPack(charOf().pack).then(voiceIn, voiceIn); setTimeout(voiceIn, 8000);
+  whenLoaded().then(() => setTimeout(() => (window.requestIdleCallback || setTimeout)(() => warmVoice(charOf())), 800));
   setAIState('idle');
   refreshStorage();
 
-  await whenLoaded(); // the on-device AI is heavy: start it once the loading screen has gone
+  await bootHalf(); // the on-device AI starts during the second half of the loading screen
   ai.gpu = await detectWebGPU();
   $('#gpu-status').textContent = ai.gpu.ok ? (ai.gpu.f16 ? 'WebGPU · f16' : 'WebGPU · f32') : 'No WebGPU';
   setAIState(ai.gpu.ok ? 'idle' : 'nogpu', ai.gpu.ok ? undefined : ai.gpu.reason);
   autoStartAI();
+  Promise.resolve(ai.loadPromise).finally(() => window.__boot?.done('ai'));   // loaded, not possible, or skipped: either way, let people in
 }
 
 init();
