@@ -5232,6 +5232,9 @@ function registerSW() {
   });
 }
 
+/** Resolves when the loading screen has finished. */
+const whenLoaded = () => new Promise(r => (!window.__boot || window.__boot.over ? r() : document.addEventListener('agon:loaded', () => r(), { once: true })));
+
 async function init() {
   applyHoloColor();
   athlete.init();
@@ -5276,7 +5279,7 @@ async function init() {
   setTimeout(() => aaSync(), 3000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) aaSync(); });
   // first time in: show how real alarms work (iPhone)
-  setTimeout(maybeAATutorial, 2500);
+  whenLoaded().then(() => setTimeout(maybeAATutorial, 1500));
   document.addEventListener('agon:onboarded', () => setTimeout(maybeAATutorial, 1500));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAlarms(); else { syncPush(); prefetchAlarmClips(); } });
   setInterval(() => { syncPush(); prefetchAlarmClips(); }, 10 * 60000);
@@ -5291,10 +5294,11 @@ let tabRaf = 0; new MutationObserver(() => { if (!tabRaf) tabRaf = requestAnimat
   window.__boot?.done('app');
   initVoice(audioCtx);
   // get the coach's voice ready once the app has settled (keeps startup smooth)
-  setTimeout(() => (window.requestIdleCallback || setTimeout)(() => warmVoice(charOf())), 2500);
+  whenLoaded().then(() => setTimeout(() => (window.requestIdleCallback || setTimeout)(() => warmVoice(charOf())), 1200));
   setAIState('idle');
   refreshStorage();
 
+  await whenLoaded(); // the on-device AI is heavy: start it once the loading screen has gone
   ai.gpu = await detectWebGPU();
   $('#gpu-status').textContent = ai.gpu.ok ? (ai.gpu.f16 ? 'WebGPU · f16' : 'WebGPU · f32') : 'No WebGPU';
   setAIState(ai.gpu.ok ? 'idle' : 'nogpu', ai.gpu.ok ? undefined : ai.gpu.reason);

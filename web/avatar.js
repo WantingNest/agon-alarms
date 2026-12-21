@@ -1497,6 +1497,8 @@ async function readAll(res, onBytes) {
 /** The athlete is on screen (or never will be): let the loading screen finish. */
 const bootReady = () => window.__boot && window.__boot.done('athlete');
 
+document.addEventListener('agon:loaded', () => { wake(2500); loop(); });
+
 /** Load a rigged .glb (Draco-compressed or not); null when absent or unusable. */
 async function loadGLB(url) {
   try {
@@ -3140,7 +3142,7 @@ function applyJoints(J, k) {
 }
 
 function frameTick() {
-  if (!E || failed || !state.el || !E.visible || document.hidden) { E && (E.raf = 0); return; }
+  if (!E || failed || !state.el || !E.visible || document.hidden || (window.__boot && window.__boot.quiet)) { E && (E.raf = 0); return; }
   E.raf = requestAnimationFrame(frameTick);
   const now = performance.now();
   // Frame budget: 30 fps for the turning showcase (home, studio) and on phones; 60 fps while you drag
@@ -3268,7 +3270,7 @@ function frameTick() {
 }
 
 function loop() {
-  if (E && !E.raf && !failed && state.el && E.visible && !document.hidden) {
+  if (E && !E.raf && !failed && state.el && E.visible && !document.hidden && !(window.__boot && window.__boot.quiet)) {
     E.clock = performance.now();
     E.raf = requestAnimationFrame(frameTick);
   }
