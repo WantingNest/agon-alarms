@@ -3,7 +3,9 @@
    Makes the app launch in Airplane Mode.
 
    - App shell (HTML/CSS/JS/icons): precached on install,
-     served cache-first and refreshed in the background.
+     served from that saved set only. An update is all or nothing:
+     every file must match its fingerprint (FILES, written by
+     release.py) or the old version simply stays in place.
    - WebLLM library from esm.run / cdn.jsdelivr.net: cached
      the first time it loads, then served from cache.
    - Coach voice packs (voices/*): cached in the background after install.
@@ -11,58 +13,61 @@
      (raw.githubusercontent.com) are NOT touched here: WebLLM
      stores them itself in Cache Storage ("webllm/…" caches).
 
-   Bump VERSION whenever you change any app file.
+   Don't edit VERSION or FILES by hand: run release.py.
    ========================================================= */
 
-const VERSION = 'agon-v198';
+const VERSION = 'agon-v201';
 const APP_CACHE = `${VERSION}-app`;
 const CDN_CACHE = `${VERSION}-cdn`;
+const VOICE_CACHE = 'agon-voices-app';   // kept between versions: these recordings are big and rarely change
 
-const APP_SHELL = [
-  './',
-  './index.html',
-  './style.css',
-  './app.js',
-  './norms.js',
-  './auth.js',
-  './auth-config.js',
-  './voice-coach.js',
-  './life-extension.js',
-  './simple-ux.js',
-  './periodization-engine.js',
-  './avatar-enhancer.js',
-  './nutrition-engine.js',
-  './agon-master-wire.js',
-  './voice-and-ai-lock.js',
-  './ble-sensor.js',
-  './custom-select.js',
-  './plan-reader.js',
-  './fonts/Geist.woff2',
-  './fonts/GeistMono.woff2',
-  './avatar.js',
-  './art/home.webp',
-  './art/routine.webp',
-  './art/coach.webp',
-  './art/session.webp',
-  './art/ranks.webp',
-  './art/profile.webp',
-  './avatar-svg.js',
-  './vendor/three.module.min.js',
-  './vendor/GLTFLoader.js',
-  './models/athlete-male.glb',
-  './models/athlete-female.glb',
-  './vendor/DRACOLoader.js',
-  './vendor/BufferGeometryUtils.js',
-  './vendor/draco/draco_wasm_wrapper.js',
-  './vendor/draco/draco_decoder.wasm',
-  './vendor/draco/draco_decoder.js',
-  './ai-engine.js',
-  './manifest.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png',
-];
+/*FILES*/
+const FILES = {
+  './agon-master-wire.js': '33f3d087e87d2a9c',
+  './ai-engine.js': '1f66fbb0c6e0192f',
+  './app.js': '4a0652b68ed9adbc',
+  './auth-config.js': '5e31ea111ec8c9fa',
+  './auth.js': '7cd428df4e33ca48',
+  './avatar-enhancer.js': '055ca419f1618035',
+  './avatar-svg.js': '3509e857db3e42c5',
+  './avatar.js': '0ec053e09419a715',
+  './ble-sensor.js': '915b174a9f15ef8f',
+  './custom-select.js': 'fe7fc3082858694c',
+  './index.html': 'dd2120fc6e2a2a53',
+  './life-extension.js': '9be75d864fff3da9',
+  './manifest.json': '00e984d8bfecdc6a',
+  './norms.js': 'bb66cfdc6e588971',
+  './nutrition-engine.js': 'e095cc415a200a2e',
+  './periodization-engine.js': '9a42b536b808363c',
+  './plan-reader.js': 'c17e0e323ebee774',
+  './simple-ux.js': '6fca33dbf25b1039',
+  './style.css': '90f86910a0fc320d',
+  './voice-and-ai-lock.js': 'aadabd413e947f49',
+  './voice-coach.js': 'daddb97df8ad1b67',
+  './art/coach.webp': '4d6c0a9822feeabf',
+  './art/home.webp': '98542c995b5a91d0',
+  './art/profile.webp': '2af8cd7dbc51d24f',
+  './art/ranks.webp': 'd0400287a18f63a1',
+  './art/routine.webp': '0a868303441f87da',
+  './art/session.webp': '708ab22c50b39e60',
+  './fonts/Geist.woff2': '67bf41ef6cef0fc7',
+  './fonts/GeistMono.woff2': 'a3046bc79f889894',
+  './icons/agon-icon-180.png': '7d15218587ee291e',
+  './icons/apple-touch-icon.png': '7d15218587ee291e',
+  './icons/icon-192.png': 'f7d0d5540a1d53c2',
+  './icons/icon-512.png': 'cae52625edfbc4b9',
+  './icons/icon-maskable-512.png': 'bcbdcc15100431c3',
+  './models/athlete-female.glb': '3b6b0b8602fa0598',
+  './models/athlete-male.glb': '4ae5efbb1569bdde',
+  './vendor/BufferGeometryUtils.js': 'b9ea77ef3aacbf82',
+  './vendor/DRACOLoader.js': '5250b9d5985899c4',
+  './vendor/GLTFLoader.js': 'fc8d3a207d3120c9',
+  './vendor/three.module.min.js': 'f7cee3c7533449a1',
+  './vendor/draco/draco_decoder.js': '8625489da79a805f',
+  './vendor/draco/draco_decoder.wasm': 'a680d927bed9cb86',
+  './vendor/draco/draco_wasm_wrapper.js': '8bb2952d2ba7d67e',
+};
+/*END*/
 
 const CDN_HOSTS = ['esm.run', 'esm.sh', 'cdn.jsdelivr.net'];
 
@@ -71,16 +76,34 @@ const CDN_HOSTS = ['esm.run', 'esm.sh', 'cdn.jsdelivr.net'];
 const VOICE_PACKS = ['coach', 'mentor', 'sergeant', 'hype', 'cheer', 'pro'];
 const VOICE_FILES = VOICE_PACKS.flatMap(p => [`./voices/${p}.json`, `./voices/${p}.mp3`]);
 
+const digest = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].slice(0, 8).map(b => b.toString(16).padStart(2, '0')).join('');
+
+/** The exact file this version was built with: reused from an older version when unchanged, otherwise downloaded and checked. */
+async function exactFile(path, want, olds) {
+  for (const c of olds) {
+    const hit = await c.match(path);
+    if (hit && await digest(await hit.clone().arrayBuffer()) === want) return hit;
+  }
+  for (const q of ['', `?v=${VERSION}`]) {                    // second try: a fresh address, in case a server on the way still has the old file
+    const res = await fetch(new Request(path + q, { cache: 'reload' }));
+    if (!res.ok) continue;
+    if (await digest(await res.clone().arrayBuffer()) === want) return new Response(await res.arrayBuffer(), { headers: { 'Content-Type': res.headers.get('Content-Type') || '' } });
+  }
+  throw new Error(`${path} is not the ${VERSION} file yet`);  // cancels this install; the browser tries again later
+}
+
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(APP_CACHE)
-      .then(cache => cache.addAll(APP_SHELL).then(() =>
-        // optional custom model: cached when present, silently skipped when not
-        fetch('./athlete.glb').then(r => (r.ok && !/text\/html/.test(r.headers.get('content-type') || '') ? cache.put('./athlete.glb', r) : null)).catch(() => null)))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil((async () => {
+    const olds = await Promise.all((await caches.keys()).filter(k => /^agon-v\d+-app$/.test(k)).map(k => caches.open(k)));
+    const cache = await caches.open(APP_CACHE), todo = Object.entries(FILES);
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let f; (f = todo.shift());) await cache.put(f[0], await exactFile(f[0], f[1], olds));
+    }));
+    await cache.put('./', await cache.match('./index.html'));
+    await self.skipWaiting();
+  })().catch(async e => { await caches.delete(APP_CACHE); throw e; }));
   // not awaited: the app works while these download, and a failure here never blocks the install
-  caches.open(APP_CACHE).then(cache => Promise.all(VOICE_FILES.map(u =>
+  caches.open(VOICE_CACHE).then(cache => Promise.all(VOICE_FILES.map(u =>
     cache.match(u).then(hit => hit || fetch(u).then(r => (r.ok ? cache.put(u, r) : null))).catch(() => null))));
 });
 
@@ -89,7 +112,7 @@ self.addEventListener('activate', event => {
     // Remove old versions of OUR caches only (never WebLLM's model caches).
     const keys = await caches.keys();
     await Promise.all(
-      keys.filter(k => (k.startsWith('agon-') || k.startsWith('ironcoach-')) && !k.startsWith(VERSION)).map(k => caches.delete(k))
+      keys.filter(k => (k.startsWith('agon-') || k.startsWith('ironcoach-')) && !k.startsWith(VERSION) && k !== VOICE_CACHE).map(k => caches.delete(k))
     );
     // Take control immediately so the WebLLM import on first visit is cached.
     await self.clients.claim();
@@ -103,12 +126,20 @@ self.addEventListener('fetch', event => {
   if (url.pathname.endsWith('.shortcut')) return; // a real download: never answer it with the app page or an old copy
 
   if (url.origin === self.location.origin) {
-    event.respondWith(staleWhileRevalidate(event, APP_CACHE, true));
+    event.respondWith(url.pathname.includes('/voices/') ? staleWhileRevalidate(event, VOICE_CACHE, true) : appFile(req));
   } else if (CDN_HOSTS.includes(url.hostname)) {
     event.respondWith(staleWhileRevalidate(event, CDN_CACHE, false));
   }
   // Anything else: let the browser (and WebLLM's own cache) handle it.
 });
+
+/** App files come only from this version's checked set, so old and new files can never mix. */
+async function appFile(req) {
+  const cache = await caches.open(APP_CACHE);
+  const hit = await cache.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' ? await cache.match('./index.html') : null);
+  if (hit) return hit;
+  try { return await fetch(req); } catch { return new Response('Offline and not saved yet.', { status: 503, statusText: 'Offline' }); }
+}
 
 /**
  * Serve from cache instantly if we have it, update the cache from the

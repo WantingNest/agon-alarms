@@ -5246,7 +5246,7 @@ const bootHalf = () => new Promise(r => (!window.__boot || window.__boot.half ||
 const flowPage = [];
 function waves(host, spec) {
   if (!host) return [];
-  const box = document.createElement('div'); box.className = 'waves'; box.setAttribute('aria-hidden', 'true');
+  const box = document.createElement('div'); box.className = 'waves'; box.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none'; box.setAttribute('aria-hidden', 'true');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, anims = [], N = 48;
   spec.forEach(w => {
     // one repeating wave: a big swell plus a smaller ripple, 0–100 high
@@ -5254,7 +5254,7 @@ function waves(host, spec) {
     const cycles = Math.ceil(100 / w.len) + 1, pts = [];
     for (let i = 0; i <= N * cycles; i++) pts.push(`${(i / N * 100).toFixed(1)} ${y(i / N).toFixed(1)}`);
     const pos = `--y:${w.y}%;--h:${w.h}%;`, opt = { duration: w.secs * 1000, iterations: Infinity };
-    box.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 ${cycles * 100} 100" preserveAspectRatio="none" style="${pos}width:${cycles * w.len}%"><path style="--c:${w.c}" d="M${pts.join('L')}"/></svg>`);
+    box.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 ${cycles * 100} 100" preserveAspectRatio="none" style="${pos}width:${cycles * w.len}%"><path fill="none" style="--c:${w.c}" d="M${pts.join('L')}"/></svg>`);
     if (!calm) anims.push(box.lastChild.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-100 / cycles}%)` }], opt));
     (w.dots || []).forEach(d => {
       box.insertAdjacentHTML('beforeend', `<i style="${pos}--x:${d.x}%;--r:${d.r}px;${d.css}"></i>`);

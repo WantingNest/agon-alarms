@@ -1978,3 +1978,9 @@ html[data-bg="mountains"] .cmd > .waves, html:not([data-bg="lines"]) .page-bg .w
 @keyframes line-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes dot-pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .drawn path, .drawn circle { animation: none; } }
+/* smaller iPhones (SE, 8): everything on Home fits above the tab bar */
+@media (max-height: 740px) and (max-width: 500px) {
+  .cmd-stage { height: 252px; } .card.cmd { padding: 12px 12px 10px; margin-bottom: 8px; }
+  .hud-item { padding: 7px 10px; } .hud-ring { width: 70px; height: 70px; }
+  .bt { min-height: 92px; padding: 11px 14px; gap: 6px; border-radius: 22px; } .bt .ic { width: 34px; height: 34px; padding: 8px; } .bt b { font-size: 1.02rem; } .bt small { font-size: .76rem; }
+}
