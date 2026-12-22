@@ -4629,7 +4629,8 @@ let currentView = 'home';
 function showView(name) {
   if (name !== 'calendar' && cal.editId) { cal.editId = null; renderCalendar(); }   // leaving the Routine tab ends editing a saved routine
   currentView = name;
-  flowPage.forEach(a => (name === 'home' ? a.play() : a.pause()));
+  if (orbit.set) orbit.set(name === 'home');
+  replayFly($('.page-bg'));
   $('#scenery').dataset.scene = ({ home: 'home', calendar: 'routine', coach: 'coach', fuel: 'coach', player: 'session', board: 'ranks', streak: 'ranks', focus: 'ranks', profile: 'profile' })[name] || 'session';
   $$('.view').forEach(v => v.classList.toggle('active', v.id === `view-${name}`));
   { const tabFor = TABS.includes(name) ? name : ({ focus: 'home', fuel: 'home', streak: 'home' })[name]; if (tabFor) $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.goto === tabFor)); }   // header pages light up Home
@@ -5242,50 +5243,84 @@ const whenLoaded = () => new Promise(r => (!window.__boot || window.__boot.over 
 
 const bootHalf = () => new Promise(r => (!window.__boot || window.__boot.half || window.__boot.over ? r() : ['agon:boot-half', 'agon:loaded'].forEach(e => document.addEventListener(e, () => r(), { once: true }))));
 
-/* Flowing lines. Home: waves that never stop, with dots riding them. Other pages: lines that draw themselves when the page opens (CSS). */
-const flowPage = [];
-function waves(host, spec) {
-  if (!host) return [];
-  const box = document.createElement('div'); box.className = 'waves'; box.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none'; box.setAttribute('aria-hidden', 'true');
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, anims = [], N = 48;
-  spec.forEach(w => {
-    // one repeating wave: a big swell plus a smaller ripple, 0–100 high
-    const y = u => 50 + 34 * Math.sin(2 * Math.PI * (u + w.shift)) + 14 * Math.sin(4 * Math.PI * u + w.shift * 9);
-    const cycles = Math.ceil(100 / w.len) + 1, pts = [];
-    for (let i = 0; i <= N * cycles; i++) pts.push(`${(i / N * 100).toFixed(1)} ${y(i / N).toFixed(1)}`);
-    const pos = `--y:${w.y}%;--h:${w.h}%;`, opt = { duration: w.secs * 1000, iterations: Infinity };
-    box.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 ${cycles * 100} 100" preserveAspectRatio="none" style="${pos}width:${cycles * w.len}%"><path fill="none" style="--c:${w.c}" d="M${pts.join('L')}"/></svg>`);
-    if (!calm) anims.push(box.lastChild.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-100 / cycles}%)` }], opt));
-    (w.dots || []).forEach(d => {
-      box.insertAdjacentHTML('beforeend', `<i style="${pos}--x:${d.x}%;--r:${d.r}px;${d.css}"></i>`);
-      const at = k => ({ transform: `translateY(${y(d.x / w.len + k).toFixed(2)}%)` }), el = box.lastChild;
-      el.style.transform = at(0).transform;
-      if (!calm) anims.push(el.animate(Array.from({ length: 33 }, (_, k) => at(k / 32)), opt));
-    });
-  });
-  host.prepend(box);
-  const t0 = document.timeline.currentTime; anims.forEach(a => { a.startTime = t0; });   // dots stay exactly on their line
-  return anims;
+/* Lines. Around the athlete: 3D strands that orbit him without stopping, behind his back and past his front.
+   Everywhere else: flat layers that fly in through 3D when the page opens, lock into place, and stay still. */
+const orbit = { raf: 0, last: 0, t: 0, on: false };
+function initOrbit() {
+  const card = $('.card.cmd'), stage = $('.cmd-stage');
+  if (!card || !stage) return;
+  const make = cls => { const c = document.createElement('canvas'); c.className = cls; c.setAttribute('aria-hidden', 'true'); return c; };
+  const back = make('orbit-back'), front = make('orbit-front');
+  card.prepend(back); card.append(front);
+  Object.assign(orbit, { card, stage, back, front, b: back.getContext('2d'), f: front.getContext('2d') });
+  const OR = '255,122,26', WH = '255,240,228', TAU = Math.PI * 2, SEG = 84, D = 3.4;
+  // r radius, y height, a up-down swell, k swells per lap, tx/tz tilt, s laps per second (sign = direction), p start
+  const S = [
+    { c: OR, r: 1.25, y: -.34, a: .20, k: 2, tx: .34, tz: .20, s: .052, p: 0, w: 2.3, dots: [[.1, .050, 1], [.62, .026, 1]] },
+    { c: WH, r: 1.50, y: -.12, a: .26, k: 1, tx: -.26, tz: -.30, s: -.040, p: 2, w: 1.6, dots: [[.35, .070, 0], [.35, .028, 1], [.85, .034, 0]] },
+    { c: OR, r: 1.05, y: .16, a: .15, k: 3, tx: .16, tz: -.16, s: .066, p: 4, w: 1.7, dots: [[.5, .032, 1]] },
+    { c: WH, r: 1.70, y: .30, a: .22, k: 2, tx: .42, tz: .10, s: -.030, p: 1, w: 1.1, dots: [] },
+    { c: OR, r: 1.38, y: .02, a: .32, k: 1, tx: -.44, tz: .34, s: .035, p: 5, w: 1.2, dots: [[.2, .022, 1]] }];
+  const at = (q, u, t) => {
+    const g = u * TAU + t * q.s * TAU, r = q.r * (1 + .13 * Math.sin(2 * g - t * .5 + q.p));
+    let x = r * Math.cos(g), z = r * Math.sin(g), y = q.y + q.a * Math.sin(q.k * u * TAU + t * .75 + q.p);
+    const tx = q.tx + .13 * Math.sin(t * .31 + q.p), tz = q.tz + .11 * Math.cos(t * .27 + q.p);     // each strand's plane slowly tumbles
+    let c = Math.cos(tx), n = Math.sin(tx), y2 = y * c - z * n; z = y * n + z * c; y = y2;
+    c = Math.cos(tz); n = Math.sin(tz); const x2 = x * c - y * n; y = x * n + y * c; x = x2;
+    const k = D / (D - z); return { x: x * k, y: y * k, z, k };
+  };
+  let W = 0, H = 0, R = 1, cx = 0, cy = 0, dpr = 1;
+  const size = () => {
+    const r = back.getBoundingClientRect(), s = stage.getBoundingClientRect(); if (!r.width) return false;
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (W !== r.width || H !== r.height) { W = r.width; H = r.height; for (const c of [back, front]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } }
+    R = Math.min(s.height * .5, W * .46); cx = s.left - r.left + s.width / 2; cy = s.top - r.top + s.height * .5; return true;
+  };
+  const near = z => Math.max(0, Math.min(1, (z + 1.6) / 3.2));
+  orbit.draw = t => {
+    if (!size()) return;
+    for (const g of [orbit.b, orbit.f]) { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.lineCap = 'butt'; g.lineJoin = 'round'; }
+    for (const q of S) {
+      const P = []; for (let i = 0; i <= SEG; i++) P.push(at(q, i / SEG, t));
+      for (let i = 0; i < SEG; i++) {
+        const a = P[i], m = P[i + 1], z = (a.z + m.z) / 2, n = near(z), g = z > 0 ? orbit.f : orbit.b;
+        g.strokeStyle = `rgba(${q.c},${(.07 + .60 * n * n).toFixed(3)})`; g.lineWidth = q.w * (.35 + 1.25 * n);      // far = thin and dim, near = thick and bright
+        g.beginPath(); g.moveTo(cx + a.x * R, cy + a.y * R); g.lineTo(cx + m.x * R, cy + m.y * R); g.stroke();
+      }
+      for (const [u, r, solid] of q.dots) {
+        const d = at(q, u, t), n = near(d.z), g = d.z > 0 ? orbit.f : orbit.b, X = cx + d.x * R, Y = cy + d.y * R, rad = Math.max(1, r * R * d.k), o = .25 + .75 * n;
+        g.beginPath(); g.arc(X, Y, rad, 0, TAU);
+        if (solid) { const h = g.createRadialGradient(X - rad * .35, Y - rad * .4, 0, X, Y, rad); h.addColorStop(0, `rgba(255,226,200,${o})`); h.addColorStop(.45, `rgba(255,128,36,${o})`); h.addColorStop(1, `rgba(150,48,6,${o})`); g.fillStyle = h; g.fill(); }
+        else { g.strokeStyle = `rgba(${q.c},${(o * .6).toFixed(3)})`; g.lineWidth = .8 + n; g.stroke(); }
+      }
+    }
+  };
+  const frame = now => {
+    orbit.raf = 0; if (!orbit.on || document.hidden) return;
+    orbit.t += Math.min(.05, (now - orbit.last) / 1000); orbit.last = now; orbit.draw(orbit.t);
+    orbit.raf = requestAnimationFrame(frame);
+  };
+  orbit.set = on => {
+    orbit.on = on; if (!on) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return requestAnimationFrame(() => orbit.draw(4));
+    if (!orbit.raf) { orbit.last = performance.now(); orbit.raf = requestAnimationFrame(frame); }
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && orbit.on) orbit.set(true); });
+  whenLoaded().then(() => { if (currentView === 'home') orbit.set(true); });
 }
-function flowLines() {
-  const W = o => `rgba(255,255,255,${o})`, O = o => `rgba(255,122,26,${o})`;
-  waves($('.card.cmd'), [
-    { y: 14, h: 26, len: 88, secs: 17, shift: 0.1, c: O(.5), dots: [{ x: 74, r: 5, css: `--f:${O(.85)}` }] },
-    { y: 20, h: 30, len: 112, secs: 23, shift: 0.45, c: W(.2), dots: [{ x: 90, r: 15, css: `--b:1.6px solid ${W(.24)}` }, { x: 90, r: 6, css: `--f:${O(.9)}` }, { x: 16, r: 6, css: `--b:1.6px solid ${W(.3)}` }] },
-    { y: 34, h: 24, len: 74, secs: 14, shift: 0.7, c: O(.28) }]);
-  waves($('.bt-go'), [
-    { y: 8, h: 66, len: 95, secs: 11, shift: 0.2, c: W(.7), dots: [{ x: 84, r: 12, css: `--b:1.6px solid ${W(.7)}` }, { x: 84, r: 4.5, css: `--f:${W(.95)}` }] },
-    { y: 28, h: 60, len: 120, secs: 15, shift: 0.6, c: 'rgba(60,16,0,.36)' }]);
-  flowPage.push(...waves($('.page-bg'), [
-    { y: 6, h: 18, len: 130, secs: 26, shift: 0, c: W(.2), dots: [{ x: 80, r: 9, css: `--f:${O(.7)}` }] }, { y: 10, h: 20, len: 105, secs: 20, shift: 0.3, c: O(.5) },
-    { y: 60, h: 18, len: 120, secs: 24, shift: 0.6, c: O(.34) }, { y: 66, h: 16, len: 140, secs: 30, shift: 0.1, c: W(.14) }]));
-  $$('.cal-head').forEach(h => h.insertAdjacentHTML('afterbegin', `<svg class="drawn" viewBox="0 0 360 160" preserveAspectRatio="xMaxYMid slice" fill="none" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
-    <path pathLength="1" style="--d:.1s" stroke="${W(.66)}" d="M-10 128C40 60 78 60 104 96s56 44 92 2 62-74 104-46 46 52 80 28"/>
-    <path pathLength="1" style="--d:.25s" stroke="rgba(60,16,0,.34)" d="M60 150c30-60 70-78 104-42s66 30 92-14 64-60 130-52"/>
-    <path pathLength="1" style="--d:.4s" stroke="rgba(60,16,0,.34)" d="M150 10c16 40 52 54 84 34s60-30 82-2 40 34 70 20"/>
-    <circle style="--d:.75s" cx="196" cy="98" r="7" stroke="${W(.66)}"/><circle style="--d:.95s" cx="246" cy="28" r="4" fill="${W(.9)}"/>
-    <circle style="--d:1.05s" cx="300" cy="52" r="26" stroke="${W(.66)}"/><circle style="--d:1.2s" cx="300" cy="52" r="8" fill="${W(.95)}"/></svg>`));
+const FLY = (body, i, box = '0 0 360 160') => `<svg viewBox="${box}" preserveAspectRatio="xMaxYMid slice" fill="none" stroke-width="1.6" stroke-linecap="round" style="--i:${i}">${body}</svg>`;
+function flyLines() {
+  const W = o => `rgba(255,255,255,${o})`, O = o => `rgba(255,122,26,${o})`, wrap = h => `<div class="fly" aria-hidden="true">${h}</div>`;
+  const panel = wrap([
+    `<path stroke="${W(.66)}" d="M-10 128C40 60 78 60 104 96s56 44 92 2 62-74 104-46 46 52 80 28"/><circle cx="196" cy="98" r="7" stroke="${W(.66)}"/>`,
+    '<path stroke="rgba(60,16,0,.34)" d="M60 150c30-60 70-78 104-42s66 30 92-14 64-60 130-52"/>',
+    `<path stroke="rgba(60,16,0,.34)" d="M150 10c16 40 52 54 84 34s60-30 82-2 40 34 70 20"/><circle cx="246" cy="28" r="4" fill="${W(.9)}"/>`,
+    `<circle cx="300" cy="52" r="26" stroke="${W(.66)}"/><circle cx="300" cy="52" r="8" fill="${W(.95)}"/>`].map((b, i) => FLY(b, i)).join(''));
+  $$('.cal-head, .bt-go').forEach(h => h.insertAdjacentHTML('afterbegin', panel));
+  const line = (y, c) => `<path stroke="${c}" stroke-width="1.3" d="M-20 ${y}C60 ${y - 90} 120 ${y + 70} 200 ${y - 10}S330 ${y - 110} 430 ${y - 30}"/>`, B = '0 0 400 800';
+  $('.page-bg').innerHTML = wrap([line(150, W(.22)), line(190, O(.5)) + `<circle cx="318" cy="112" r="34" stroke="${W(.22)}"/><circle cx="318" cy="112" r="11" fill="${O(.7)}"/>`, line(235, W(.12)), line(560, O(.32)) + `<circle cx="70" cy="590" r="20" stroke="${W(.18)}"/>`, line(610, W(.12))].map((b, i) => FLY(b, i, B)).join(''));
 }
+const replayFly = el => el && el.getAnimations({ subtree: true }).forEach(a => { a.currentTime = 0; a.play(); });
 
 /* Page background, picked in Profile and kept on this device */
 const BGS = ['dusk', 'lines', 'mountains', 'black'];
@@ -5298,7 +5333,8 @@ function applyBg(name, save) {
 
 async function init() {
   applyBg(store.get('agon_bg', 'dusk'));
-  flowLines();
+  flyLines(); initOrbit();
+  whenLoaded().then(() => { replayFly($('.page-bg')); replayFly($('.bt-go')); });
   $('#bg-pick').addEventListener('click', e => { const b = e.target.closest('[data-bg]'); if (b) applyBg(b.dataset.bg, true); });
   applyHoloColor();
   athlete.init();

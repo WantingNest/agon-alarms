@@ -1962,22 +1962,19 @@ html[data-bg="mountains"] .card.cmd { background: none !important; padding: 4px 
 .cw-cell.today .cw-num { color: #a83600 !important; } .cw-cell.today .cw-rest { color: #5f5046 !important; }
 @media (min-width: 700px) { .ag-hr { border-radius: 16px !important; } }
 
-/* ----- flowing lines ----- */
-.waves, .drawn { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
-.waves svg { position: absolute; left: 0; height: var(--h); top: var(--y); overflow: visible; will-change: transform; }
-.waves path { fill: none; stroke: var(--c); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linecap: round; }
-.waves i { position: absolute; left: var(--x); top: var(--y); height: var(--h); width: 0; will-change: transform; }
-.waves i::before { content: ''; position: absolute; left: calc(var(--r)*-1); top: calc(var(--r)*-1); width: calc(var(--r)*2); height: calc(var(--r)*2); box-sizing: border-box; border-radius: 50%; background: var(--f, none); border: var(--b, 0); }
-.card.cmd > *:not(.waves), .cal-head > *:not(.drawn), .bt-go > *:not(.waves) { position: relative; z-index: 1; }
-.bt-go .waves { -webkit-mask: linear-gradient(100deg, transparent 38%, #000 74%); mask: linear-gradient(100deg, transparent 38%, #000 74%); }
-html[data-bg="mountains"] .cmd > .waves, html:not([data-bg="lines"]) .page-bg .waves { display: none; }
-.drawn { width: 100%; height: 100%; -webkit-mask: linear-gradient(100deg, transparent 34%, #000 68%); mask: linear-gradient(100deg, transparent 34%, #000 68%); }
-/* a page's lines draw themselves each time the page opens */
-.drawn path { stroke-dasharray: 1; animation: line-draw 1.5s cubic-bezier(.45, 0, .15, 1) var(--d, 0s) both; }
-.drawn circle { transform-box: fill-box; transform-origin: center; animation: dot-pop .6s cubic-bezier(.2, 1.5, .4, 1) var(--d, 0s) both; }
-@keyframes line-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes dot-pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .drawn path, .drawn circle { animation: none; } }
+/* ----- lines ----- */
+.orbit-back, .orbit-front { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; border-radius: inherit; }
+.orbit-back { z-index: 0; } .orbit-front { z-index: 2; }
+.card.cmd > *:not(canvas) { position: relative; z-index: 3; } .card.cmd > .cmd-stage { z-index: auto; } .cmd-avatar { z-index: 1; } .cmd-stage .hud, .cmd-stage .musc-tag { z-index: 3; }
+html[data-bg="mountains"] .cmd > canvas { inset: 0 -14px; width: calc(100% + 28px); }
+.cal-head > *:not(.fly), .bt-go > *:not(.fly) { position: relative; z-index: 1; }
+.fly { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-radius: inherit; perspective: 420px; perspective-origin: 60% 45%; }
+.fly svg { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; animation: fly-in .8s cubic-bezier(.3, .75, .25, 1) calc(140ms + var(--i)*75ms) both; }
+.fly svg:nth-child(2) { --rx: -70deg; --ry: 48deg; --x: -34%; --y: 40%; } .fly svg:nth-child(3) { --rx: 62deg; --ry: 60deg; --x: 40%; --y: 34%; } .fly svg:nth-child(4) { --rx: -30deg; --ry: -75deg; --x: 26%; --y: -40%; --z: 330px; }
+.cal-head .fly { -webkit-mask: linear-gradient(100deg, transparent 34%, #000 68%); mask: linear-gradient(100deg, transparent 34%, #000 68%); } .bt-go .fly { -webkit-mask: linear-gradient(100deg, transparent 38%, #000 74%); mask: linear-gradient(100deg, transparent 38%, #000 74%); }
+.page-bg .fly { perspective: 900px; } html:not([data-bg="lines"]) .page-bg .fly { display: none; }
+@keyframes fly-in { from { opacity: 0; transform: translate3d(var(--x, 30%), var(--y, -45%), var(--z, 260px)) rotateX(var(--rx, 74deg)) rotateY(var(--ry, -52deg)) rotateZ(14deg); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .fly svg { animation: none; } }
 /* smaller iPhones (SE, 8): everything on Home fits above the tab bar */
 @media (max-height: 740px) and (max-width: 500px) {
   .cmd-stage { height: 252px; } .card.cmd { padding: 12px 12px 10px; margin-bottom: 8px; }

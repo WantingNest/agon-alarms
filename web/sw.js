@@ -16,7 +16,7 @@
    Don't edit VERSION or FILES by hand: run release.py.
    ========================================================= */
 
-const VERSION = 'agon-v201';
+const VERSION = 'agon-v202';
 const APP_CACHE = `${VERSION}-app`;
 const CDN_CACHE = `${VERSION}-cdn`;
 const VOICE_CACHE = 'agon-voices-app';   // kept between versions: these recordings are big and rarely change
@@ -25,7 +25,7 @@ const VOICE_CACHE = 'agon-voices-app';   // kept between versions: these recordi
 const FILES = {
   './agon-master-wire.js': '33f3d087e87d2a9c',
   './ai-engine.js': '1f66fbb0c6e0192f',
-  './app.js': '4a0652b68ed9adbc',
+  './app.js': '615b22a4ba9d55f9',
   './auth-config.js': '5e31ea111ec8c9fa',
   './auth.js': '7cd428df4e33ca48',
   './avatar-enhancer.js': '055ca419f1618035',
@@ -33,7 +33,7 @@ const FILES = {
   './avatar.js': '0ec053e09419a715',
   './ble-sensor.js': '915b174a9f15ef8f',
   './custom-select.js': 'fe7fc3082858694c',
-  './index.html': 'dd2120fc6e2a2a53',
+  './index.html': 'd0c2b86ee0d2bb6c',
   './life-extension.js': '9be75d864fff3da9',
   './manifest.json': '00e984d8bfecdc6a',
   './norms.js': 'bb66cfdc6e588971',
@@ -41,7 +41,7 @@ const FILES = {
   './periodization-engine.js': '9a42b536b808363c',
   './plan-reader.js': 'c17e0e323ebee774',
   './simple-ux.js': '6fca33dbf25b1039',
-  './style.css': '90f86910a0fc320d',
+  './style.css': '28d1b79fff026f30',
   './voice-and-ai-lock.js': 'aadabd413e947f49',
   './voice-coach.js': 'daddb97df8ad1b67',
   './art/coach.webp': '4d6c0a9822feeabf',
