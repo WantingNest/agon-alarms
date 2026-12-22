@@ -305,6 +305,7 @@
 </svg>
 
 <div id="app-shell">
+<div class="page-bg" aria-hidden="true"></div>
 <div class="scenery" id="scenery" data-scene="home" aria-hidden="true"><i class="sc-home"></i><i class="sc-routine"></i><i class="sc-coach"></i><i class="sc-session"></i><i class="sc-ranks"></i><i class="sc-profile"></i></div>
 <header class="topbar">
   <div class="brand"><svg class="ic ic-logo"><use href="#i-logo"/></svg><span>Agōn</span></div>
@@ -835,6 +836,15 @@
         <button class="btn btn-secondary" id="acct-remove-photo" hidden>Remove photo</button>
         <button class="btn btn-secondary" id="acct-signin" hidden>Sign in</button>
         <button class="btn btn-secondary" id="acct-signout" hidden>Sign out</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Background</h2><span class="label">Changes right away</span></div>
+      <div class="bg-pick" id="bg-pick" role="group" aria-label="Background">
+        <button type="button" data-bg="dusk"><i></i><span>Dusk</span></button>
+        <button type="button" data-bg="lines"><i></i><span>Lines</span></button>
+        <button type="button" data-bg="mountains"><i></i><span>Mountains</span></button>
+        <button type="button" data-bg="black"><i></i><span>Black</span></button>
       </div>
     </div>
     <div class="card" id="ai-card" hidden><!-- AI runs automatically in the background; no settings shown -->

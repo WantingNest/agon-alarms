@@ -5241,7 +5241,18 @@ const whenLoaded = () => new Promise(r => (!window.__boot || window.__boot.over 
 
 const bootHalf = () => new Promise(r => (!window.__boot || window.__boot.half || window.__boot.over ? r() : ['agon:boot-half', 'agon:loaded'].forEach(e => document.addEventListener(e, () => r(), { once: true }))));
 
+/* Page background, picked in Profile and kept on this device */
+const BGS = ['dusk', 'lines', 'mountains', 'black'];
+function applyBg(name, save) {
+  const bg = BGS.includes(name) ? name : 'dusk';
+  document.documentElement.dataset.bg = bg;
+  if (save) store.set('agon_bg', bg);
+  $$('#bg-pick [data-bg]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.bg === bg)));
+}
+
 async function init() {
+  applyBg(store.get('agon_bg', 'dusk'));
+  $('#bg-pick').addEventListener('click', e => { const b = e.target.closest('[data-bg]'); if (b) applyBg(b.dataset.bg, true); });
   applyHoloColor();
   athlete.init();
   bindNav();
