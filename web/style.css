@@ -1887,7 +1887,7 @@ html[data-bg="lines"] { --bg: #100d0e; --dusk: linear-gradient(#100d0e, #100d0e)
 html[data-bg="mountains"] { --bg: #0a0706; --dusk: linear-gradient(#0a0706, #0a0706); --surface: #15100e; --surface-2: #1e1714; --surface-3: #2c221d; --line: #261d19; --line-2: #382b25; }
 html:not([data-bg="mountains"]) .scenery { display: none; }
 .page-bg { position: fixed; inset: 0; z-index: -2; background: var(--dusk-page); pointer-events: none; }
-html[data-bg="lines"] .page-bg { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 800' fill='none' stroke-linecap='round'%3E%3Cpath d='M-20 150C60 60 120 220 200 140S330 40 430 120' stroke='rgba(255,255,255,.22)' stroke-width='1.3'/%3E%3Cpath d='M-20 190C60 100 120 260 200 180S330 80 430 160' stroke='rgba(255,122,26,.5)' stroke-width='1.3'/%3E%3Cpath d='M-20 235C60 145 120 305 200 225S330 125 430 205' stroke='rgba(255,255,255,.12)' stroke-width='1.3'/%3E%3Cpath d='M-20 560C60 470 120 630 200 550S330 450 430 530' stroke='rgba(255,122,26,.32)' stroke-width='1.3'/%3E%3Cpath d='M-20 610C60 520 120 680 200 600S330 500 430 580' stroke='rgba(255,255,255,.12)' stroke-width='1.3'/%3E%3Ccircle cx='318' cy='112' r='34' stroke='rgba(255,255,255,.22)' stroke-width='1.3'/%3E%3Ccircle cx='318' cy='112' r='11' fill='rgba(255,122,26,.7)'/%3E%3Ccircle cx='70' cy='590' r='20' stroke='rgba(255,255,255,.18)' stroke-width='1.3'/%3E%3C/svg%3E") center / cover no-repeat, #100d0e; }
+html[data-bg="lines"] .page-bg { background: #100d0e; }
 html[data-bg="black"] .page-bg, html[data-bg="mountains"] .page-bg { background: var(--bg); }
 .topbar { background: none !important; }
 .topbar::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--dusk); -webkit-mask: linear-gradient(#000 80%, transparent); mask: linear-gradient(#000 80%, transparent); }
@@ -1904,9 +1904,9 @@ html[data-bg="black"] .page-bg, html[data-bg="mountains"] .page-bg { background:
 /* headline panel: solid orange with flowing lines */
 .cal-head, #view-player .cal-head, #view-board .cal-head, #view-coach .cal-head, #view-profile .cal-head {
   position: relative; overflow: hidden; display: flex; align-items: flex-end; min-height: 148px; padding: 18px 20px; margin: 4px 0 12px; border-radius: 26px; color: #1a0800;
-  background: linear-gradient(100deg, #fd7a22 34%, rgba(253, 122, 34, 0) 72%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 160' fill='none' stroke-linecap='round'%3E%3Cpath d='M-10 128C40 60 78 60 104 96s56 44 92 2 62-74 104-46 46 52 80 28' stroke='rgba(255,255,255,.62)' stroke-width='1.6'/%3E%3Cpath d='M60 150c30-60 70-78 104-42s66 30 92-14 64-60 130-52' stroke='rgba(60,16,0,.34)' stroke-width='1.6'/%3E%3Cpath d='M150 10c16 40 52 54 84 34s60-30 82-2 40 34 70 20' stroke='rgba(60,16,0,.34)' stroke-width='1.2'/%3E%3Ccircle cx='300' cy='52' r='26' stroke='rgba(255,255,255,.62)' stroke-width='1.6'/%3E%3Cpath d='M322 34a30 30 0 0 1 4 34' stroke='rgba(60,16,0,.34)' stroke-width='1.6'/%3E%3Ccircle cx='300' cy='52' r='8' fill='rgba(255,255,255,.9)'/%3E%3Ccircle cx='196' cy='98' r='7' stroke='rgba(255,255,255,.62)' stroke-width='1.6'/%3E%3Ccircle cx='246' cy='28' r='4' fill='rgba(255,255,255,.9)'/%3E%3C/svg%3E") right center / auto 118% no-repeat, linear-gradient(170deg, #ff8f2f, #fb5a10); }
+  background: linear-gradient(170deg, #ff8f2f, #fb5a10); }
 .cal-head h1, .cal-head h2 { color: #1a0800; font-size: 2.15rem; } .cal-head .label { color: #2e1000 !important; letter-spacing: .04em; margin-bottom: 4px; }
-#view-calendar .cal-head { min-height: 0; align-items: center; padding: 16px 14px 16px 18px; background-size: auto, auto 150%, auto; } #view-calendar .cal-head h2 { font-size: 1.45rem; }
+#view-calendar .cal-head { min-height: 0; align-items: center; padding: 16px 14px 16px 18px; } #view-calendar .cal-head h2 { font-size: 1.45rem; }
 #view-calendar .cal-head .btn-secondary { background: #1a0d08 !important; color: #fff; border: 0 !important; }
 
 /* panels, icons and controls */
@@ -1923,13 +1923,13 @@ html[data-bg="black"] .page-bg, html[data-bg="mountains"] .page-bg { background:
 
 /* home: the athlete in his own panel */
 .card.cmd { position: relative; padding: 14px 12px 12px; margin-bottom: 10px; border-radius: 28px; overflow: hidden;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 160' fill='none' stroke-linecap='round'%3E%3Cpath d='M-10 128C40 60 78 60 104 96s56 44 92 2 62-74 104-46 46 52 80 28' stroke='rgba(255,255,255,.20)' stroke-width='1.6'/%3E%3Cpath d='M60 150c30-60 70-78 104-42s66 30 92-14 64-60 130-52' stroke='rgba(255,122,26,.42)' stroke-width='1.6'/%3E%3Cpath d='M150 10c16 40 52 54 84 34s60-30 82-2 40 34 70 20' stroke='rgba(255,122,26,.42)' stroke-width='1.2'/%3E%3Ccircle cx='300' cy='52' r='26' stroke='rgba(255,255,255,.20)' stroke-width='1.6'/%3E%3Cpath d='M322 34a30 30 0 0 1 4 34' stroke='rgba(255,122,26,.42)' stroke-width='1.6'/%3E%3Ccircle cx='300' cy='52' r='8' fill='rgba(255,122,26,.75)'/%3E%3Ccircle cx='196' cy='98' r='7' stroke='rgba(255,255,255,.20)' stroke-width='1.6'/%3E%3Ccircle cx='246' cy='28' r='4' fill='rgba(255,122,26,.75)'/%3E%3C/svg%3E") center 26% / 128% auto no-repeat, radial-gradient(90% 60% at 52% 74%, rgba(255, 106, 20, .55), rgba(140, 48, 24, .28) 50%, transparent 76%), linear-gradient(165deg, #232038, #1b1320 55%, #140e12) !important; }
+  background: radial-gradient(90% 60% at 52% 74%, rgba(255, 106, 20, .55), rgba(140, 48, 24, .28) 50%, transparent 76%), linear-gradient(165deg, #232038, #1b1320 55%, #140e12) !important; }
 html[data-bg="mountains"] .card.cmd { background: none !important; padding: 4px 0 0; overflow: visible; }
 .cmd-stage { height: clamp(290px, calc(100svh - 486px - var(--safe-t) - var(--safe-b)), 520px); }
 .hud-item { border-radius: 16px; background: rgba(13, 10, 14, .78); } .hud-ring { background: rgba(13, 10, 14, .78); } .musc-tag { background: rgba(13, 10, 14, .86); }
 .bento { grid-template-columns: 1.3fr 1fr; } .bt { min-height: 116px; border-radius: 26px; padding: 14px 16px; }
 .bt .ic { box-sizing: border-box; width: 40px; height: 40px; padding: 9px; border-radius: 50%; }
-.bt-go { background: linear-gradient(100deg, #fd7a22 40%, rgba(253, 122, 34, 0) 80%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 160' fill='none' stroke-linecap='round'%3E%3Cpath d='M-10 128C40 60 78 60 104 96s56 44 92 2 62-74 104-46 46 52 80 28' stroke='rgba(255,255,255,.62)' stroke-width='1.6'/%3E%3Cpath d='M60 150c30-60 70-78 104-42s66 30 92-14 64-60 130-52' stroke='rgba(60,16,0,.34)' stroke-width='1.6'/%3E%3Cpath d='M150 10c16 40 52 54 84 34s60-30 82-2 40 34 70 20' stroke='rgba(60,16,0,.34)' stroke-width='1.2'/%3E%3Ccircle cx='300' cy='52' r='26' stroke='rgba(255,255,255,.62)' stroke-width='1.6'/%3E%3Cpath d='M322 34a30 30 0 0 1 4 34' stroke='rgba(60,16,0,.34)' stroke-width='1.6'/%3E%3Ccircle cx='300' cy='52' r='8' fill='rgba(255,255,255,.9)'/%3E%3Ccircle cx='196' cy='98' r='7' stroke='rgba(255,255,255,.62)' stroke-width='1.6'/%3E%3Ccircle cx='246' cy='28' r='4' fill='rgba(255,255,255,.9)'/%3E%3C/svg%3E") 60% 40% / auto 150% no-repeat, linear-gradient(170deg, #ff8f2f, #fb5a10); } .bt-go .ic { width: 40px; height: 40px; background: #1a0800; --ac: #ff8f2f; --hl: #ffc89a; --tint: #ff8f2f; }
+.bt-go { background: linear-gradient(170deg, #ff8f2f, #fb5a10); } .bt-go .ic { width: 40px; height: 40px; background: #1a0800; --ac: #ff8f2f; --hl: #ffc89a; --tint: #ff8f2f; }
 .bt-art .ic { background: #1d130d; --ac: #ff8f2f; } .bt-art small { color: var(--muted); }
 
 /* ranks */
@@ -1961,3 +1961,20 @@ html[data-bg="mountains"] .card.cmd { background: none !important; padding: 4px 
 .check, .eq-item { border-radius: 14px; }
 .cw-cell.today .cw-num { color: #a83600 !important; } .cw-cell.today .cw-rest { color: #5f5046 !important; }
 @media (min-width: 700px) { .ag-hr { border-radius: 16px !important; } }
+
+/* ----- flowing lines ----- */
+.waves, .drawn { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
+.waves svg { position: absolute; left: 0; height: var(--h); top: var(--y); overflow: visible; will-change: transform; }
+.waves path { fill: none; stroke: var(--c); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.waves i { position: absolute; left: var(--x); top: var(--y); height: var(--h); width: 0; will-change: transform; }
+.waves i::before { content: ''; position: absolute; left: calc(var(--r)*-1); top: calc(var(--r)*-1); width: calc(var(--r)*2); height: calc(var(--r)*2); box-sizing: border-box; border-radius: 50%; background: var(--f, none); border: var(--b, 0); }
+.card.cmd > *:not(.waves), .cal-head > *:not(.drawn), .bt-go > *:not(.waves) { position: relative; z-index: 1; }
+.bt-go .waves { -webkit-mask: linear-gradient(100deg, transparent 38%, #000 74%); mask: linear-gradient(100deg, transparent 38%, #000 74%); }
+html[data-bg="mountains"] .cmd > .waves, html:not([data-bg="lines"]) .page-bg .waves { display: none; }
+.drawn { width: 100%; height: 100%; -webkit-mask: linear-gradient(100deg, transparent 34%, #000 68%); mask: linear-gradient(100deg, transparent 34%, #000 68%); }
+/* a page's lines draw themselves each time the page opens */
+.drawn path { stroke-dasharray: 1; animation: line-draw 1.5s cubic-bezier(.45, 0, .15, 1) var(--d, 0s) both; }
+.drawn circle { transform-box: fill-box; transform-origin: center; animation: dot-pop .6s cubic-bezier(.2, 1.5, .4, 1) var(--d, 0s) both; }
+@keyframes line-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes dot-pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .drawn path, .drawn circle { animation: none; } }
