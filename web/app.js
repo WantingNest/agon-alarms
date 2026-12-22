@@ -5243,16 +5243,15 @@ const whenLoaded = () => new Promise(r => (!window.__boot || window.__boot.over 
 
 const bootHalf = () => new Promise(r => (!window.__boot || window.__boot.half || window.__boot.over ? r() : ['agon:boot-half', 'agon:loaded'].forEach(e => document.addEventListener(e, () => r(), { once: true }))));
 
-/* Lines. Around the athlete: 3D strands that orbit him without stopping, behind his back and past his front.
+/* Lines. Around the athlete: 3D strands that orbit without stopping, always drawn behind him.
    Everywhere else: flat layers that fly in through 3D when the page opens, lock into place, and stay still. */
 const orbit = { raf: 0, last: 0, t: 0, on: false };
 function initOrbit() {
   const card = $('.card.cmd'), stage = $('.cmd-stage');
   if (!card || !stage) return;
   const make = cls => { const c = document.createElement('canvas'); c.className = cls; c.setAttribute('aria-hidden', 'true'); return c; };
-  const back = make('orbit-back'), front = make('orbit-front');
-  card.prepend(back); card.append(front);
-  Object.assign(orbit, { card, stage, back, front, b: back.getContext('2d'), f: front.getContext('2d') });
+  const back = make('orbit-back'), g = back.getContext('2d');
+  card.prepend(back);
   const OR = '255,122,26', WH = '255,240,228', TAU = Math.PI * 2, SEG = 84, D = 3.4;
   // r radius, y height, a up-down swell, k swells per lap, tx/tz tilt, s laps per second (sign = direction), p start
   const S = [
@@ -5273,22 +5272,22 @@ function initOrbit() {
   const size = () => {
     const r = back.getBoundingClientRect(), s = stage.getBoundingClientRect(); if (!r.width) return false;
     dpr = Math.min(2, window.devicePixelRatio || 1);
-    if (W !== r.width || H !== r.height) { W = r.width; H = r.height; for (const c of [back, front]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } }
+    if (W !== r.width || H !== r.height) { W = r.width; H = r.height; back.width = Math.round(W * dpr); back.height = Math.round(H * dpr); }
     R = Math.min(s.height * .5, W * .46); cx = s.left - r.left + s.width / 2; cy = s.top - r.top + s.height * .5; return true;
   };
   const near = z => Math.max(0, Math.min(1, (z + 1.6) / 3.2));
   orbit.draw = t => {
     if (!size()) return;
-    for (const g of [orbit.b, orbit.f]) { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.lineCap = 'butt'; g.lineJoin = 'round'; }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.lineCap = 'butt';
     for (const q of S) {
       const P = []; for (let i = 0; i <= SEG; i++) P.push(at(q, i / SEG, t));
       for (let i = 0; i < SEG; i++) {
-        const a = P[i], m = P[i + 1], z = (a.z + m.z) / 2, n = near(z), g = z > 0 ? orbit.f : orbit.b;
+        const a = P[i], m = P[i + 1], z = (a.z + m.z) / 2, n = near(z);
         g.strokeStyle = `rgba(${q.c},${(.07 + .60 * n * n).toFixed(3)})`; g.lineWidth = q.w * (.35 + 1.25 * n);      // far = thin and dim, near = thick and bright
         g.beginPath(); g.moveTo(cx + a.x * R, cy + a.y * R); g.lineTo(cx + m.x * R, cy + m.y * R); g.stroke();
       }
       for (const [u, r, solid] of q.dots) {
-        const d = at(q, u, t), n = near(d.z), g = d.z > 0 ? orbit.f : orbit.b, X = cx + d.x * R, Y = cy + d.y * R, rad = Math.max(1, r * R * d.k), o = .25 + .75 * n;
+        const d = at(q, u, t), n = near(d.z), X = cx + d.x * R, Y = cy + d.y * R, rad = Math.max(1, r * R * d.k), o = .25 + .75 * n;
         g.beginPath(); g.arc(X, Y, rad, 0, TAU);
         if (solid) { const h = g.createRadialGradient(X - rad * .35, Y - rad * .4, 0, X, Y, rad); h.addColorStop(0, `rgba(255,226,200,${o})`); h.addColorStop(.45, `rgba(255,128,36,${o})`); h.addColorStop(1, `rgba(150,48,6,${o})`); g.fillStyle = h; g.fill(); }
         else { g.strokeStyle = `rgba(${q.c},${(o * .6).toFixed(3)})`; g.lineWidth = .8 + n; g.stroke(); }

@@ -1981,3 +1981,5 @@ html[data-bg="mountains"] .cmd > canvas { inset: 0 -14px; width: calc(100% + 28p
   .hud-item { padding: 7px 10px; } .hud-ring { width: 70px; height: 70px; }
   .bt { min-height: 92px; padding: 11px 14px; gap: 6px; border-radius: 22px; } .bt .ic { width: 34px; height: 34px; padding: 8px; } .bt b { font-size: 1.02rem; } .bt small { font-size: .76rem; }
 }
+/* nothing covers the athlete: lines stay behind him, the label sits under his feet */
+.cmd-avatar { opacity: 1; top: -20px; bottom: 28px; } .cmd-stage .musc-tag { bottom: 0; }
