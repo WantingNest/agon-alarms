@@ -5253,20 +5253,19 @@ function initOrbit() {
   const back = make('orbit-back'), g = back.getContext('2d');
   card.prepend(back);
   const OR = '255,122,26', WH = '255,240,228', TAU = Math.PI * 2, D = 3.4;
-  // look: solid | dash | dots | rope (two threads twisting) | pulse (heartbeat)
+  // look: solid | dash | dots | rope (two threads twisting) | twin (two rails side by side). All smooth curves, round ends
   // r radius, y height, a up-down swell, k swells per lap, tx/tz tilt, s laps per second (sign = direction), p start
   const S = [
     { c: OR, r: 1.25, y: -.34, a: .20, k: 2, tx: .34, tz: .20, s: .052, p: 0, w: 2.3, look: 'solid', dots: [[.1, .050, 1], [.62, .026, 1]] },
     { c: WH, r: 1.50, y: -.12, a: .26, k: 1, tx: -.26, tz: -.30, s: -.040, p: 2, w: 1.6, look: 'dash', dots: [[.35, .070, 0], [.35, .028, 1], [.85, .034, 0]] },
     { c: OR, r: 1.05, y: .16, a: .15, k: 3, tx: .16, tz: -.16, s: .066, p: 4, w: 1.7, look: 'rope', dots: [[.5, .032, 1]] },
     { c: WH, r: 1.70, y: .30, a: .22, k: 2, tx: .42, tz: .10, s: -.030, p: 1, w: 1.1, look: 'dots', dots: [] },
-    { c: OR, r: 1.38, y: .02, a: .32, k: 1, tx: -.44, tz: .34, s: .035, p: 5, w: 1.2, look: 'pulse', dots: [[.2, .022, 1]] }];
-  const beat = v => { v = (v % 1 + 1) % 1; const b = (c, w, h) => h * Math.max(0, 1 - Math.abs(v - c) / w); return b(.40, .035, -.045) + b(.47, .03, .24) + b(.53, .03, -.12) + b(.66, .06, .05); };
+    { c: OR, r: 1.38, y: .02, a: .32, k: 1, tx: -.44, tz: .34, s: .035, p: 5, w: 1.2, look: 'twin', dots: [[.2, .022, 1]] }];
   const at = (q, u, t, side = 0) => {
     const g = u * TAU + t * q.s * TAU, r = q.r * (1 + .13 * Math.sin(2 * g - t * .5 + q.p));
     let x = r * Math.cos(g), z = r * Math.sin(g), y = q.y + q.a * Math.sin(q.k * u * TAU + t * .75 + q.p);
-    if (side) { const h = u * TAU * 15 + t * 1.6; y += side * .058 * Math.sin(h); const e = 1 + side * .058 * Math.cos(h) / r; x *= e; z *= e; }
-    if (q.look === 'pulse') y -= beat(u * 6);
+    if (side && q.look === 'twin') y += side * .035;
+    else if (side) { const h = u * TAU * 8 + t * 1.2; y += side * .058 * Math.sin(h); const e = 1 + side * .058 * Math.cos(h) / r; x *= e; z *= e; }
     const tx = q.tx + .13 * Math.sin(t * .31 + q.p), tz = q.tz + .11 * Math.cos(t * .27 + q.p);     // each strand's plane slowly tumbles
     let c = Math.cos(tx), n = Math.sin(tx), y2 = y * c - z * n; z = y * n + z * c; y = y2;
     c = Math.cos(tz); n = Math.sin(tz); const x2 = x * c - y * n; y = x * n + y * c; x = x2;
@@ -5284,21 +5283,26 @@ function initOrbit() {
     if (!size()) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.lineCap = 'butt';
     for (const q of S) {
-      const strand = (n, side, skip) => {
+      const strand = (n, side) => {
         let a = at(q, 0, t, side);
         for (let i = 0; i < n; i++) {
           const m = at(q, (i + 1) / n, t, side), o = near((a.z + m.z) / 2);
-          if (!skip || i % skip[1] < skip[0]) {
-            g.strokeStyle = `rgba(${q.c},${(.07 + .60 * o * o).toFixed(3)})`; g.lineWidth = q.w * (.35 + 1.25 * o);      // far = thin and dim, near = thick and bright
-            g.beginPath(); g.moveTo(cx + a.x * R, cy + a.y * R); g.lineTo(cx + m.x * R, cy + m.y * R); g.stroke();
-          }
+          g.strokeStyle = `rgba(${q.c},${(.07 + .60 * o * o).toFixed(3)})`; g.lineWidth = q.w * (.35 + 1.25 * o);      // far = thin and dim, near = thick and bright
+          g.beginPath(); g.moveTo(cx + a.x * R, cy + a.y * R); g.lineTo(cx + m.x * R, cy + m.y * R); g.stroke();
           a = m;
         }
       };
-      if (q.look === 'solid') strand(84, 0);
-      else if (q.look === 'dash') strand(168, 0, [4, 7]);
-      else if (q.look === 'pulse') strand(300, 0);
-      else if (q.look === 'rope') { strand(210, 1); strand(210, -1); }
+      if (q.look === 'solid') strand(120, 0);
+      else if (q.look === 'dash') {
+        g.lineCap = 'round';
+        for (let i = 0; i < 26; i++) {                       // each dash is one curved stroke with round ends
+          const M = Array.from({ length: 7 }, (_, k) => at(q, (i + k / 6 * .56) / 26, t)), o = near(M[3].z);
+          g.strokeStyle = `rgba(${q.c},${(.07 + .60 * o * o).toFixed(3)})`; g.lineWidth = q.w * (.5 + 1.3 * o);
+          g.beginPath(); M.forEach((m, k) => g[k ? 'lineTo' : 'moveTo'](cx + m.x * R, cy + m.y * R)); g.stroke();
+        }
+        g.lineCap = 'butt';
+      } else if (q.look === 'twin') { strand(120, 1); strand(120, -1); }
+      else if (q.look === 'rope') { strand(180, 1); strand(180, -1); }
       else for (let i = 0; i < 92; i++) {
         const d = at(q, i / 92, t), o = near(d.z);
         g.fillStyle = `rgba(${q.c},${(.10 + .65 * o * o).toFixed(3)})`; g.beginPath(); g.arc(cx + d.x * R, cy + d.y * R, .5 + 1.7 * o * o + (i % 4 ? 0 : .7 * o), 0, TAU); g.fill();
@@ -5324,24 +5328,24 @@ function initOrbit() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && orbit.on) orbit.set(true); });
   whenLoaded().then(() => { if (currentView === 'home') orbit.set(true); });
 }
-const FLY = (body, i, box = '0 0 360 160') => `<svg viewBox="${box}" preserveAspectRatio="xMaxYMid slice" fill="none" stroke-width="1.6" stroke-linecap="round" style="--i:${i}">${body}</svg>`;
+const FLY = (body, i, box = '0 0 360 160') => `<svg viewBox="${box}" preserveAspectRatio="xMaxYMid slice" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="--i:${i}">${body}</svg>`;
 function flyLines() {
   const W = o => `rgba(255,255,255,${o})`, O = o => `rgba(255,122,26,${o})`, wrap = h => `<div class="fly" aria-hidden="true">${h}</div>`;
   const L = W(.66), K = 'rgba(60,16,0,.36)', F = W(.95), P = (c, d, x = '') => `<path stroke="${c}" d="${d}" ${x}/>`, C = (x, y, r, c, fill) => `<circle cx="${x}" cy="${y}" r="${r}" ${fill ? `fill="${c}"` : `stroke="${c}"`}/>`;
   const rings = (x, y, list, c, x2 = '') => list.map(r => `<circle cx="${x}" cy="${y}" r="${r}" stroke="${c}" ${x2}/>`).join('');
   const ART = {
-    // Routine: seven steps, one per day
-    calendar: [P(L, 'M120 140h34v-18h34v-18h34v-18h34v-18h34v-18h34v-18h40'), P(K, 'M100 158h40v-18h40v-18h40v-18h40v-18h40v-18h70', 'stroke-dasharray="7 6"'), P(K, 'M150 112h34V94h34V76h34V58h34V40h34V22h40'), C(290, 68, 7, L) + C(222, 104, 4, F, 1) + C(324, 32, 5, F, 1)],
-    // Coach: heartbeat
-    coach: [P(L, 'M90 92h70l9-14 9 14h14l12-58 16 96 12-52 8 14h30l9-12 9 12h80'), P(K, 'M90 118h96l8-12 8 12h12l10-42 13 68 10-38 7 12h110'), P(K, 'M150 56h80l7-10 7 10h12l9-34 12 56 9-32 6 10h80', 'stroke-dasharray="2 6"'), C(300, 80, 22, L) + C(300, 80, 7, F, 1)],
+    // Routine: a chain of seven round links, one per day
+    calendar: [[0, 2, 4, 6].map(n => C(126 + n * 36, 76, 27, L)).join(''), [1, 3, 5].map(n => C(126 + n * 36, 76, 27, K)).join(''), `<path stroke="${K}" stroke-dasharray="1 8" stroke-width="2.4" d="M80 40C150 18 210 58 270 34S340 22 380 34"/>`, C(198, 49, 4, F, 1) + C(270, 49, 5, F, 1) + C(342, 49, 4, F, 1)],
+    // Coach: a soft pulse that swells and settles
+    coach: [P(L, 'M80 82.0L84 82.0L88 82.0L92 82.0L96 82.0L100 82.0L104 82.0L108 82.0L112 82.0L116 82.0L120 82.0L124 82.0L128 82.1L132 82.1L136 82.1L140 82.1L144 82.0L148 81.8L152 81.6L156 81.3L160 81.1L164 81.0L168 81.2L172 81.9L176 83.1L180 84.7L184 86.5L188 88.1L192 88.6L196 87.7L200 84.7L204 79.7L208 73.2L212 66.5L216 61.1L220 59.1L224 61.6L228 69.3L232 81.5L236 96.1L240 110.3L244 120.7L248 124.6L252 120.5L256 108.8L260 91.6L264 72.4L268 55.2L272 43.5L276 39.4L280 43.3L284 53.7L288 67.9L292 82.5L296 94.7L300 102.4L304 104.9L308 102.9L312 97.5L316 90.8L320 84.3L324 79.3L328 76.3L332 75.4L336 75.9L340 77.5L344 79.3L348 80.9L352 82.1L356 82.8L360 83.0L364 82.9L368 82.7'), P(K, 'M80 82.0L84 82.0L88 82.0L92 82.0L96 82.0L100 82.0L104 82.0L108 82.0L112 82.0L116 82.0L120 82.0L124 82.0L128 82.0L132 82.0L136 82.0L140 81.9L144 81.8L148 81.8L152 81.7L156 81.7L160 81.9L164 82.2L168 82.7L172 83.3L176 83.9L180 84.4L184 84.3L188 83.6L192 81.9L196 79.5L200 76.5L204 73.7L208 71.9L212 71.8L216 74.2L220 79.2L224 86.2L228 94.0L232 101.0L236 105.3L240 105.5L244 101.0L248 92.2L252 80.6L256 68.6L260 58.7L264 53.1L268 52.8L272 57.8L276 67.0L280 78.1L284 88.8L288 97.0L292 101.3L296 101.6L300 98.3L304 92.8L308 86.6L312 81.0L316 77.1L320 75.1L324 74.9L328 76.1L332 78.0L336 80.0L340 81.6L344 82.8L348 83.3L352 83.4L356 83.1L360 82.8L364 82.4L368 82.1'), P(K, 'M80 82.0L84 82.0L88 82.0L92 82.0L96 82.0L100 82.0L104 82.0L108 82.0L112 82.0L116 82.0L120 82.0L124 82.0L128 82.0L132 82.1L136 82.2L140 82.2L144 82.3L148 82.2L152 82.0L156 81.6L160 81.1L164 80.4L168 79.8L172 79.5L176 79.8L180 81.0L184 83.3L188 86.5L192 90.2L196 93.5L200 95.3L204 94.2L208 89.7L212 81.5L216 70.7L220 59.1L224 49.4L228 44.5L232 46.7L236 56.7L240 73.6L244 94.6L248 115.4L252 131.5L256 139.1L260 136.2L264 123.1L268 102.6L272 79.1L276 57.4L280 41.9L284 35.1L288 37.5L292 47.4L296 61.8L300 77.2L304 90.3L308 99.1L312 102.7L316 101.7L320 97.4L324 91.6L328 85.8L332 81.2L336 78.3L340 77.1L344 77.3L348 78.3L352 79.6L356 80.9L360 81.8L364 82.4L368 82.6', 'stroke-dasharray="1 6" stroke-width="2.2"'), C(328, 78, 15, L) + C(328, 78, 5, F, 1)],
     // Session: flowing waves
     player: [P(L, 'M-10 128C40 60 78 60 104 96s56 44 92 2 62-74 104-46 46 52 80 28') + C(196, 98, 7, L), P(K, 'M60 150c30-60 70-78 104-42s66 30 92-14 64-60 130-52'), P(K, 'M150 10c16 40 52 54 84 34s60-30 82-2 40 34 70 20') + C(246, 28, 4, F, 1), C(300, 52, 26, L) + C(300, 52, 8, F, 1)],
-    // Ranks: sharp climbing peaks
-    board: [P(L, 'M110 146l44-40 26 18 46-58 28 24 46-42 26 20 44-30'), P(K, 'M110 158l60-32 30 14 50-46 30 18 40-44 50 20'), P(K, 'M170 90l36-30 24 14 40-44 26 16 44-34', 'stroke-dasharray="1 7" stroke-width="2.4"'), C(300, 48, 13, L) + C(300, 48, 5, F, 1) + C(226, 66, 4, F, 1)],
+    // Ranks: smooth curves sweeping upwards
+    board: [P(L, 'M90 142C170 142 190 118 226 90S290 44 380 40'), P(K, 'M90 156C190 156 220 140 254 112S310 74 380 72'), P(K, 'M90 128C150 128 168 98 200 70S262 26 380 18', 'stroke-dasharray="1 7" stroke-width="2.4"'), C(302, 50, 14, L) + C(302, 50, 5, F, 1) + C(226, 90, 5, F, 1) + C(172, 126, 3.5, F, 1)],
     // Profile: rings, like a fingerprint
     profile: [rings(292, 74, [18, 44], L), rings(292, 74, [31, 70], K, 'stroke-dasharray="60 14"'), rings(292, 74, [57, 98], K, 'stroke-dasharray="2 7"') + rings(292, 74, [84], L, 'stroke-dasharray="120 60" stroke-opacity=".7"'), C(292, 74, 7, F, 1) + C(248, 74, 4, F, 1) + C(341, 103, 4, F, 1)],
-    // Train now: speed streaks
-    go: [P(L, 'M170 150L330 -10M214 160L370 4'), P(K, 'M190 150L350 -10M150 150L310 -10', 'stroke-dasharray="26 10 6 10"'), P(L, 'M236 160L380 16', 'stroke-dasharray="1 8" stroke-width="2.4"') + P(K, 'M258 160L380 38'), C(270, 50, 9, L) + C(270, 50, 3.5, F, 1) + C(306, 68, 4, F, 1)],
+    // Train now: round speed trails
+    go: [P(L, 'M150 170C190 90 250 40 370 22M196 170C226 112 280 70 370 56'), P(K, 'M172 170C208 100 264 54 370 38M128 170C170 78 236 24 370 4', 'stroke-dasharray="24 10 5 10"'), P(L, 'M220 170C246 124 296 88 370 74', 'stroke-dasharray="1 8" stroke-width="2.4"') + P(K, 'M246 170C268 136 310 106 370 94'), C(268, 62, 9, L) + C(268, 62, 3.5, F, 1) + C(296, 78, 4, F, 1)],
   };
   const panel = k => wrap((ART[k] || ART.player).map((b, i) => FLY(b, i)).join(''));
   $$('.cal-head').forEach(h => h.insertAdjacentHTML('afterbegin', panel((h.closest('.view')?.id || '').replace('view-', ''))));
