@@ -5252,17 +5252,21 @@ function initOrbit() {
   const make = cls => { const c = document.createElement('canvas'); c.className = cls; c.setAttribute('aria-hidden', 'true'); return c; };
   const back = make('orbit-back'), g = back.getContext('2d');
   card.prepend(back);
-  const OR = '255,122,26', WH = '255,240,228', TAU = Math.PI * 2, SEG = 84, D = 3.4;
+  const OR = '255,122,26', WH = '255,240,228', TAU = Math.PI * 2, D = 3.4;
+  // look: solid | dash | dots | rope (two threads twisting) | pulse (heartbeat)
   // r radius, y height, a up-down swell, k swells per lap, tx/tz tilt, s laps per second (sign = direction), p start
   const S = [
-    { c: OR, r: 1.25, y: -.34, a: .20, k: 2, tx: .34, tz: .20, s: .052, p: 0, w: 2.3, dots: [[.1, .050, 1], [.62, .026, 1]] },
-    { c: WH, r: 1.50, y: -.12, a: .26, k: 1, tx: -.26, tz: -.30, s: -.040, p: 2, w: 1.6, dots: [[.35, .070, 0], [.35, .028, 1], [.85, .034, 0]] },
-    { c: OR, r: 1.05, y: .16, a: .15, k: 3, tx: .16, tz: -.16, s: .066, p: 4, w: 1.7, dots: [[.5, .032, 1]] },
-    { c: WH, r: 1.70, y: .30, a: .22, k: 2, tx: .42, tz: .10, s: -.030, p: 1, w: 1.1, dots: [] },
-    { c: OR, r: 1.38, y: .02, a: .32, k: 1, tx: -.44, tz: .34, s: .035, p: 5, w: 1.2, dots: [[.2, .022, 1]] }];
-  const at = (q, u, t) => {
+    { c: OR, r: 1.25, y: -.34, a: .20, k: 2, tx: .34, tz: .20, s: .052, p: 0, w: 2.3, look: 'solid', dots: [[.1, .050, 1], [.62, .026, 1]] },
+    { c: WH, r: 1.50, y: -.12, a: .26, k: 1, tx: -.26, tz: -.30, s: -.040, p: 2, w: 1.6, look: 'dash', dots: [[.35, .070, 0], [.35, .028, 1], [.85, .034, 0]] },
+    { c: OR, r: 1.05, y: .16, a: .15, k: 3, tx: .16, tz: -.16, s: .066, p: 4, w: 1.7, look: 'rope', dots: [[.5, .032, 1]] },
+    { c: WH, r: 1.70, y: .30, a: .22, k: 2, tx: .42, tz: .10, s: -.030, p: 1, w: 1.1, look: 'dots', dots: [] },
+    { c: OR, r: 1.38, y: .02, a: .32, k: 1, tx: -.44, tz: .34, s: .035, p: 5, w: 1.2, look: 'pulse', dots: [[.2, .022, 1]] }];
+  const beat = v => { v = (v % 1 + 1) % 1; const b = (c, w, h) => h * Math.max(0, 1 - Math.abs(v - c) / w); return b(.40, .035, -.045) + b(.47, .03, .24) + b(.53, .03, -.12) + b(.66, .06, .05); };
+  const at = (q, u, t, side = 0) => {
     const g = u * TAU + t * q.s * TAU, r = q.r * (1 + .13 * Math.sin(2 * g - t * .5 + q.p));
     let x = r * Math.cos(g), z = r * Math.sin(g), y = q.y + q.a * Math.sin(q.k * u * TAU + t * .75 + q.p);
+    if (side) { const h = u * TAU * 15 + t * 1.6; y += side * .058 * Math.sin(h); const e = 1 + side * .058 * Math.cos(h) / r; x *= e; z *= e; }
+    if (q.look === 'pulse') y -= beat(u * 6);
     const tx = q.tx + .13 * Math.sin(t * .31 + q.p), tz = q.tz + .11 * Math.cos(t * .27 + q.p);     // each strand's plane slowly tumbles
     let c = Math.cos(tx), n = Math.sin(tx), y2 = y * c - z * n; z = y * n + z * c; y = y2;
     c = Math.cos(tz); n = Math.sin(tz); const x2 = x * c - y * n; y = x * n + y * c; x = x2;
@@ -5280,11 +5284,24 @@ function initOrbit() {
     if (!size()) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.lineCap = 'butt';
     for (const q of S) {
-      const P = []; for (let i = 0; i <= SEG; i++) P.push(at(q, i / SEG, t));
-      for (let i = 0; i < SEG; i++) {
-        const a = P[i], m = P[i + 1], z = (a.z + m.z) / 2, n = near(z);
-        g.strokeStyle = `rgba(${q.c},${(.07 + .60 * n * n).toFixed(3)})`; g.lineWidth = q.w * (.35 + 1.25 * n);      // far = thin and dim, near = thick and bright
-        g.beginPath(); g.moveTo(cx + a.x * R, cy + a.y * R); g.lineTo(cx + m.x * R, cy + m.y * R); g.stroke();
+      const strand = (n, side, skip) => {
+        let a = at(q, 0, t, side);
+        for (let i = 0; i < n; i++) {
+          const m = at(q, (i + 1) / n, t, side), o = near((a.z + m.z) / 2);
+          if (!skip || i % skip[1] < skip[0]) {
+            g.strokeStyle = `rgba(${q.c},${(.07 + .60 * o * o).toFixed(3)})`; g.lineWidth = q.w * (.35 + 1.25 * o);      // far = thin and dim, near = thick and bright
+            g.beginPath(); g.moveTo(cx + a.x * R, cy + a.y * R); g.lineTo(cx + m.x * R, cy + m.y * R); g.stroke();
+          }
+          a = m;
+        }
+      };
+      if (q.look === 'solid') strand(84, 0);
+      else if (q.look === 'dash') strand(168, 0, [4, 7]);
+      else if (q.look === 'pulse') strand(300, 0);
+      else if (q.look === 'rope') { strand(210, 1); strand(210, -1); }
+      else for (let i = 0; i < 92; i++) {
+        const d = at(q, i / 92, t), o = near(d.z);
+        g.fillStyle = `rgba(${q.c},${(.10 + .65 * o * o).toFixed(3)})`; g.beginPath(); g.arc(cx + d.x * R, cy + d.y * R, .5 + 1.7 * o * o + (i % 4 ? 0 : .7 * o), 0, TAU); g.fill();
       }
       for (const [u, r, solid] of q.dots) {
         const d = at(q, u, t), n = near(d.z), X = cx + d.x * R, Y = cy + d.y * R, rad = Math.max(1, r * R * d.k), o = .25 + .75 * n;
@@ -5310,14 +5327,27 @@ function initOrbit() {
 const FLY = (body, i, box = '0 0 360 160') => `<svg viewBox="${box}" preserveAspectRatio="xMaxYMid slice" fill="none" stroke-width="1.6" stroke-linecap="round" style="--i:${i}">${body}</svg>`;
 function flyLines() {
   const W = o => `rgba(255,255,255,${o})`, O = o => `rgba(255,122,26,${o})`, wrap = h => `<div class="fly" aria-hidden="true">${h}</div>`;
-  const panel = wrap([
-    `<path stroke="${W(.66)}" d="M-10 128C40 60 78 60 104 96s56 44 92 2 62-74 104-46 46 52 80 28"/><circle cx="196" cy="98" r="7" stroke="${W(.66)}"/>`,
-    '<path stroke="rgba(60,16,0,.34)" d="M60 150c30-60 70-78 104-42s66 30 92-14 64-60 130-52"/>',
-    `<path stroke="rgba(60,16,0,.34)" d="M150 10c16 40 52 54 84 34s60-30 82-2 40 34 70 20"/><circle cx="246" cy="28" r="4" fill="${W(.9)}"/>`,
-    `<circle cx="300" cy="52" r="26" stroke="${W(.66)}"/><circle cx="300" cy="52" r="8" fill="${W(.95)}"/>`].map((b, i) => FLY(b, i)).join(''));
-  $$('.cal-head, .bt-go').forEach(h => h.insertAdjacentHTML('afterbegin', panel));
-  const line = (y, c) => `<path stroke="${c}" stroke-width="1.3" d="M-20 ${y}C60 ${y - 90} 120 ${y + 70} 200 ${y - 10}S330 ${y - 110} 430 ${y - 30}"/>`, B = '0 0 400 800';
-  $('.page-bg').innerHTML = wrap([line(150, W(.22)), line(190, O(.5)) + `<circle cx="318" cy="112" r="34" stroke="${W(.22)}"/><circle cx="318" cy="112" r="11" fill="${O(.7)}"/>`, line(235, W(.12)), line(560, O(.32)) + `<circle cx="70" cy="590" r="20" stroke="${W(.18)}"/>`, line(610, W(.12))].map((b, i) => FLY(b, i, B)).join(''));
+  const L = W(.66), K = 'rgba(60,16,0,.36)', F = W(.95), P = (c, d, x = '') => `<path stroke="${c}" d="${d}" ${x}/>`, C = (x, y, r, c, fill) => `<circle cx="${x}" cy="${y}" r="${r}" ${fill ? `fill="${c}"` : `stroke="${c}"`}/>`;
+  const rings = (x, y, list, c, x2 = '') => list.map(r => `<circle cx="${x}" cy="${y}" r="${r}" stroke="${c}" ${x2}/>`).join('');
+  const ART = {
+    // Routine: seven steps, one per day
+    calendar: [P(L, 'M120 140h34v-18h34v-18h34v-18h34v-18h34v-18h34v-18h40'), P(K, 'M100 158h40v-18h40v-18h40v-18h40v-18h40v-18h70', 'stroke-dasharray="7 6"'), P(K, 'M150 112h34V94h34V76h34V58h34V40h34V22h40'), C(290, 68, 7, L) + C(222, 104, 4, F, 1) + C(324, 32, 5, F, 1)],
+    // Coach: heartbeat
+    coach: [P(L, 'M90 92h70l9-14 9 14h14l12-58 16 96 12-52 8 14h30l9-12 9 12h80'), P(K, 'M90 118h96l8-12 8 12h12l10-42 13 68 10-38 7 12h110'), P(K, 'M150 56h80l7-10 7 10h12l9-34 12 56 9-32 6 10h80', 'stroke-dasharray="2 6"'), C(300, 80, 22, L) + C(300, 80, 7, F, 1)],
+    // Session: flowing waves
+    player: [P(L, 'M-10 128C40 60 78 60 104 96s56 44 92 2 62-74 104-46 46 52 80 28') + C(196, 98, 7, L), P(K, 'M60 150c30-60 70-78 104-42s66 30 92-14 64-60 130-52'), P(K, 'M150 10c16 40 52 54 84 34s60-30 82-2 40 34 70 20') + C(246, 28, 4, F, 1), C(300, 52, 26, L) + C(300, 52, 8, F, 1)],
+    // Ranks: sharp climbing peaks
+    board: [P(L, 'M110 146l44-40 26 18 46-58 28 24 46-42 26 20 44-30'), P(K, 'M110 158l60-32 30 14 50-46 30 18 40-44 50 20'), P(K, 'M170 90l36-30 24 14 40-44 26 16 44-34', 'stroke-dasharray="1 7" stroke-width="2.4"'), C(300, 48, 13, L) + C(300, 48, 5, F, 1) + C(226, 66, 4, F, 1)],
+    // Profile: rings, like a fingerprint
+    profile: [rings(292, 74, [18, 44], L), rings(292, 74, [31, 70], K, 'stroke-dasharray="60 14"'), rings(292, 74, [57, 98], K, 'stroke-dasharray="2 7"') + rings(292, 74, [84], L, 'stroke-dasharray="120 60" stroke-opacity=".7"'), C(292, 74, 7, F, 1) + C(248, 74, 4, F, 1) + C(341, 103, 4, F, 1)],
+    // Train now: speed streaks
+    go: [P(L, 'M170 150L330 -10M214 160L370 4'), P(K, 'M190 150L350 -10M150 150L310 -10', 'stroke-dasharray="26 10 6 10"'), P(L, 'M236 160L380 16', 'stroke-dasharray="1 8" stroke-width="2.4"') + P(K, 'M258 160L380 38'), C(270, 50, 9, L) + C(270, 50, 3.5, F, 1) + C(306, 68, 4, F, 1)],
+  };
+  const panel = k => wrap((ART[k] || ART.player).map((b, i) => FLY(b, i)).join(''));
+  $$('.cal-head').forEach(h => h.insertAdjacentHTML('afterbegin', panel((h.closest('.view')?.id || '').replace('view-', ''))));
+  $('.bt-go')?.insertAdjacentHTML('afterbegin', panel('go'));
+  const line = (y, c, dash = '') => `<path stroke="${c}" stroke-width="1.3" ${dash && `stroke-dasharray="${dash}"`} d="M-20 ${y}C60 ${y - 90} 120 ${y + 70} 200 ${y - 10}S330 ${y - 110} 430 ${y - 30}"/>`, B = '0 0 400 800';
+  $('.page-bg').innerHTML = wrap([line(150, W(.22)), line(190, O(.5)) + `<circle cx="318" cy="112" r="34" stroke="${W(.22)}"/><circle cx="318" cy="112" r="11" fill="${O(.7)}"/>`, line(235, W(.2), '2 7'), line(560, O(.4), '14 8') + `<circle cx="70" cy="590" r="20" stroke="${W(.18)}"/>`, line(610, W(.12)) + line(640, O(.3), '1 9')].map((b, i) => FLY(b, i, B)).join(''));
 }
 const replayFly = el => el && el.getAnimations({ subtree: true }).forEach(a => { a.currentTime = 0; a.play(); });
 
