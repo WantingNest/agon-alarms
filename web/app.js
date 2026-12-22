@@ -5253,20 +5253,15 @@ function initOrbit() {
   const back = make('orbit-back'), g = back.getContext('2d');
   card.prepend(back);
   const OR = '255,122,26', WH = '255,240,228', TAU = Math.PI * 2, D = 3.4;
-  // look: solid | dash | dots | rope (two threads twisting) | twin (two rails side by side). All smooth curves, round ends
-  // r radius, y height, a up-down swell, k swells per lap, tx/tz tilt, s laps per second (sign = direction), p start
+  // r radius, y height, a up-down swell, k swells per lap, tx/tz tilt, s laps per second (sign = direction), p start. Kept calm: three plain lines, few dots
   const S = [
-    { c: OR, r: 1.25, y: -.34, a: .20, k: 2, tx: .34, tz: .20, s: .052, p: 0, w: 2.3, look: 'solid', dots: [[.1, .050, 1], [.62, .026, 1]] },
-    { c: WH, r: 1.50, y: -.12, a: .26, k: 1, tx: -.26, tz: -.30, s: -.040, p: 2, w: 1.6, look: 'dash', dots: [[.35, .070, 0], [.35, .028, 1], [.85, .034, 0]] },
-    { c: OR, r: 1.05, y: .16, a: .15, k: 3, tx: .16, tz: -.16, s: .066, p: 4, w: 1.7, look: 'rope', dots: [[.5, .032, 1]] },
-    { c: WH, r: 1.70, y: .30, a: .22, k: 2, tx: .42, tz: .10, s: -.030, p: 1, w: 1.1, look: 'dots', dots: [] },
-    { c: OR, r: 1.38, y: .02, a: .32, k: 1, tx: -.44, tz: .34, s: .035, p: 5, w: 1.2, look: 'twin', dots: [[.2, .022, 1]] }];
-  const at = (q, u, t, side = 0) => {
-    const g = u * TAU + t * q.s * TAU, r = q.r * (1 + .13 * Math.sin(2 * g - t * .5 + q.p));
-    let x = r * Math.cos(g), z = r * Math.sin(g), y = q.y + q.a * Math.sin(q.k * u * TAU + t * .75 + q.p);
-    if (side && q.look === 'twin') y += side * .035;
-    else if (side) { const h = u * TAU * 8 + t * 1.2; y += side * .058 * Math.sin(h); const e = 1 + side * .058 * Math.cos(h) / r; x *= e; z *= e; }
-    const tx = q.tx + .13 * Math.sin(t * .31 + q.p), tz = q.tz + .11 * Math.cos(t * .27 + q.p);     // each strand's plane slowly tumbles
+    { c: OR, r: 1.30, y: -.26, a: .20, k: 2, tx: .30, tz: .16, s: .018, p: 0, w: 1.7, dots: [[.1, .040, 1]] },
+    { c: WH, r: 1.52, y: -.02, a: .22, k: 1, tx: -.24, tz: -.24, s: -.014, p: 2, w: 1.3, dots: [[.35, .066, 0], [.35, .026, 1]] },
+    { c: OR, r: 1.40, y: .20, a: .18, k: 2, tx: .20, tz: -.12, s: .012, p: 4, w: 1.2, dots: [] }];
+  const at = (q, u, t) => {
+    const g = u * TAU + t * q.s * TAU, r = q.r * (1 + .13 * Math.sin(2 * g - t * .18 + q.p));
+    let x = r * Math.cos(g), z = r * Math.sin(g), y = q.y + q.a * Math.sin(q.k * u * TAU + t * .26 + q.p);
+    const tx = q.tx + .13 * Math.sin(t * .11 + q.p), tz = q.tz + .11 * Math.cos(t * .09 + q.p);     // each strand's plane slowly tumbles
     let c = Math.cos(tx), n = Math.sin(tx), y2 = y * c - z * n; z = y * n + z * c; y = y2;
     c = Math.cos(tz); n = Math.sin(tz); const x2 = x * c - y * n; y = x * n + y * c; x = x2;
     const k = D / (D - z); return { x: x * k, y: y * k, z, k };
@@ -5283,29 +5278,12 @@ function initOrbit() {
     if (!size()) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.lineCap = 'butt';
     for (const q of S) {
-      const strand = (n, side) => {
-        let a = at(q, 0, t, side);
-        for (let i = 0; i < n; i++) {
-          const m = at(q, (i + 1) / n, t, side), o = near((a.z + m.z) / 2);
-          g.strokeStyle = `rgba(${q.c},${(.07 + .60 * o * o).toFixed(3)})`; g.lineWidth = q.w * (.35 + 1.25 * o);      // far = thin and dim, near = thick and bright
-          g.beginPath(); g.moveTo(cx + a.x * R, cy + a.y * R); g.lineTo(cx + m.x * R, cy + m.y * R); g.stroke();
-          a = m;
-        }
-      };
-      if (q.look === 'solid') strand(120, 0);
-      else if (q.look === 'dash') {
-        g.lineCap = 'round';
-        for (let i = 0; i < 26; i++) {                       // each dash is one curved stroke with round ends
-          const M = Array.from({ length: 7 }, (_, k) => at(q, (i + k / 6 * .56) / 26, t)), o = near(M[3].z);
-          g.strokeStyle = `rgba(${q.c},${(.07 + .60 * o * o).toFixed(3)})`; g.lineWidth = q.w * (.5 + 1.3 * o);
-          g.beginPath(); M.forEach((m, k) => g[k ? 'lineTo' : 'moveTo'](cx + m.x * R, cy + m.y * R)); g.stroke();
-        }
-        g.lineCap = 'butt';
-      } else if (q.look === 'twin') { strand(120, 1); strand(120, -1); }
-      else if (q.look === 'rope') { strand(180, 1); strand(180, -1); }
-      else for (let i = 0; i < 92; i++) {
-        const d = at(q, i / 92, t), o = near(d.z);
-        g.fillStyle = `rgba(${q.c},${(.10 + .65 * o * o).toFixed(3)})`; g.beginPath(); g.arc(cx + d.x * R, cy + d.y * R, .5 + 1.7 * o * o + (i % 4 ? 0 : .7 * o), 0, TAU); g.fill();
+      let a = at(q, 0, t);
+      for (let i = 0; i < 110; i++) {
+        const m = at(q, (i + 1) / 110, t), o = near((a.z + m.z) / 2);
+        g.strokeStyle = `rgba(${q.c},${(.08 + .44 * o * o).toFixed(3)})`; g.lineWidth = q.w * (.45 + 1.1 * o);      // far = thin and dim, near = thicker and brighter
+        g.beginPath(); g.moveTo(cx + a.x * R, cy + a.y * R); g.lineTo(cx + m.x * R, cy + m.y * R); g.stroke();
+        a = m;
       }
       for (const [u, r, solid] of q.dots) {
         const d = at(q, u, t), n = near(d.z), X = cx + d.x * R, Y = cy + d.y * R, rad = Math.max(1, r * R * d.k), o = .25 + .75 * n;
