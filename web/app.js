@@ -4567,7 +4567,7 @@ async function readWithAI(mode, image) {
 }
 const PHOTO_ERR = {
   offline: 'Reading photos needs internet. Try again when you are online.',
-  quota: "The photo AI has used up today's free allowance. Try again after 9 AM, or add things by typing.",
+  quota: "The free photo AI is used up for now. Try again later today or tomorrow, or add things by typing.",
   off: "Photo reading isn't switched on yet. You can add things by typing for now.",
   failed: "I couldn't read that photo. Try again with a clearer, well-lit shot.",
 };
