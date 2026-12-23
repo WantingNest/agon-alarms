@@ -37,7 +37,7 @@ import { athlete, tierOf, tierValue, poseForExercise, REGIONS, HOLO_COLORS, HI_C
 import {
   MODELS, detectWebGPU, resolveModelId, loadModel, isLoaded, loadedModel,
   storageStatus, requestPersistence, buildSystemPrompt, generateJSON,
-  COACH_GOALS, MUSCLES, MUSCLE_SECTIONS, nutritionPlan, recoveryPlan, bestExercises, answerQuestion, chatStream,
+  COACH_GOALS, MUSCLES, MUSCLE_SECTIONS, nutritionPlan, kitchenMeals, recoveryPlan, bestExercises, answerQuestion, chatStream,
 } from './ai-engine.js';
 
 /* =========================================================
@@ -4428,6 +4428,8 @@ function renderFuel() {
   $('#fuel-meals').innerHTML = `
     <div class="card-head"><h2>Meal timing</h2></div>
     <ul class="lab-list">${n.timing.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+    ${(() => { const k = kitchenMeals(pantry(), profile.diet); return k.length ? `<div class="card-head" style="margin-top:16px"><h2>From your kitchen</h2><span class="label">With what you have</span></div>
+    <ul class="lab-list" id="fuel-kitchen">${k.map(m => `<li><b>${esc(m.text)}</b><small>about ${m.protein} g protein</small></li>`).join('')}</ul>` : ''; })()}
     <div class="card-head" style="margin-top:16px"><h2>Pre-workout ideas</h2><span class="label">1–3 h before</span></div>
     <ul class="lab-list">${n.pre.map(m => `<li><b>${esc(m.text)}</b><small>about ${m.protein} g protein</small></li>`).join('')}</ul>
     <div class="card-head" style="margin-top:16px"><h2>Post-workout ideas</h2><span class="label">Within 2 h</span></div>
@@ -4495,8 +4497,9 @@ function renderChat() {
 function coachContext() {
   const n = labNutrition(), r = labRecovery();
   const eq = profile.equipment.map(id => (EQUIPMENT.find(e => e[0] === id) || [id, id])[1]).join(', ');
-  return [`Profile: ${athleteSummary() || 'not filled in'}`, `Goal: ${(COACH_GOALS[profile.goal] || COACH_GOALS.hypertrophy).label}. Level: ${profile.level}. Unit: ${profile.unit}. Equipment: ${eq}.`,
+  return [`Profile: ${athleteSummary() || 'not filled in'}`, `Goal: ${(COACH_GOALS[profile.goal] || COACH_GOALS.hypertrophy).label}. Level: ${profile.level}. Unit: ${profile.unit}. Equipment: ${eq}${profile.equipment.includes('other') && profile.equipOther ? ` (${profile.equipOther})` : ''}.`,
     n.missing ? 'Nutrition: body data missing.' : `Today's targets: ${n.kcal} kcal, ${n.protein} g protein, ${n.carbs} g carbs, ${n.fat} g fat, ${n.water} L water${n.trainMin ? `, ${n.trainMin} min training planned` : ', rest day'}.`,
+    pantry().length ? `Food at home: ${pantry().slice(0, 40).join(', ')}. Suggest meals from these first.` : 'Food at home: not listed.',
     `Recovery: readiness ${r.readiness}/100; fatigue ${Object.entries(r.fatigue).map(([k, f]) => `${REGION_LABEL[k]} ${f.status}`).join(', ')}; ${r.sessions7} sessions in 7 days; deload ${r.deload.due ? 'due' : 'not due'}.`,
     `Recent loads: ${recentLoadsSummary() || 'none yet'}.`].join('\n');
 }
@@ -4514,6 +4517,10 @@ async function askCoach(q) {
         onToken: t => { bubble.classList.remove('typing'); bubble.textContent = t; $('#chat-log').scrollTop = 1e9; } });
     }
   } catch (e) { console.warn('chat model failed', e); }
+  if (!answer && pantry().length && /\b(cook|make|eat|meal|recipe|snack|dinner|lunch|breakfast)\b/i.test(q) && /\b(have|got|home|kitchen|fridge|cupboard|pantry)\b/i.test(q)) {
+    const m = kitchenMeals(pantry(), profile.diet);
+    if (m.length) answer = `From the food you have at home:\n${m.map(x => `• ${x.text} (about ${x.protein} g protein)`).join('\n')}`;
+  }
   if (!answer) answer = answerQuestion(q, { nutrition: labNutrition(), recovery: labRecovery(), advisor: labAdvisor });
   lab.busy = false;
   log.push({ role: 'assistant', content: answer }); saveChat(log); renderChat();
@@ -4543,6 +4550,27 @@ function readPhoto(file) {
     img.src = url;
   });
 }
+/** Send one photo to be read. Throws 'offline' | 'quota' | 'off' (server part not switched on) | 'failed'. */
+async function readWithAI(mode, image) {
+  if (!navigator.onLine) throw new Error('offline');
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 45000);
+  try {
+    const r = await fetch(`${BOARD_URL}/vision`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
+      body: JSON.stringify({ mode, image, ids: EQUIPMENT.filter(e => e[0] !== 'other' && e[0] !== 'bodyweight').map(e => [e[0], e[1]]) }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 429 || j.error === 'quota') throw new Error('quota');
+    if (r.ok && j.service && !j.result) throw new Error('off');
+    if (!r.ok || !j.result) throw new Error('failed');
+    return j.result;
+  } catch (e) { throw ['quota', 'off'].includes(e.message) ? e : new Error('failed'); }
+  finally { clearTimeout(timer); }
+}
+const PHOTO_ERR = {
+  offline: 'Reading photos needs internet. Try again when you are online.',
+  quota: "The photo AI has used up today's free allowance. Try again after 9 AM, or add things by typing.",
+  off: "Photo reading isn't switched on yet. You can add things by typing for now.",
+  failed: "I couldn't read that photo. Try again with a clearer, well-lit shot.",
+};
 let photoMode = 'meal';
 function askPhoto(mode) { photoMode = mode; const f = $('#chat-photo'); f.value = ''; f.click(); }
 async function sendPhoto(file) {
@@ -4556,24 +4584,17 @@ async function sendPhoto(file) {
   lab.busy = true;
   let reply;
   try {
-    if (!navigator.onLine) throw new Error('offline');
-    const r = await fetch(`${BOARD_URL}/vision`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode, image: pic.full, ids: EQUIPMENT.filter(e => e[0] !== 'other').map(e => [e[0], e[1]]) }) });
-    const j = await r.json().catch(() => ({}));
-    if (r.status === 429 || j.error === 'quota') throw new Error('quota');
-    if (!r.ok || !j.result) throw new Error(j.error || 'failed');
-    reply = mode === 'equipment' ? equipmentReply(j.result) : mealReply(j.result);
+    const res = await readWithAI(mode, pic.full);
+    reply = mode === 'equipment' ? equipmentReply(res) : mealReply(res);
   } catch (e) {
-    reply = { role: 'assistant', content: e.message === 'offline' ? 'Reading photos needs internet. Try again when you are online. Everything else in the coach works offline.'
-      : e.message === 'quota' ? "The photo AI has used up today's free allowance. Try again after 9 AM, or tell me what you have in words."
-      : "I couldn't read that photo. Try again with a clearer, well-lit shot." };
+    reply = { role: 'assistant', content: PHOTO_ERR[e.message] || PHOTO_ERR.failed };
   }
   lab.busy = false;
   log.push(reply); saveChat(log); renderChat();
 }
 function equipmentReply(res) {
   const known = new Set(EQUIPMENT.map(e => e[0]));
-  const ids = [...new Set((res.found || []).filter(id => known.has(id) && id !== 'other'))];
+  const ids = [...new Set([...(res.found || []), ...(res.maybe || [])].filter(id => known.has(id) && id !== 'other'))];
   const other = (res.other || []).map(String).filter(Boolean).slice(0, 8);
   const names = ids.map(id => EQUIPMENT.find(e => e[0] === id)[1]);
   if (!names.length && !other.length) return { role: 'assistant', content: res.note || "I couldn't spot any training equipment in that photo. Try a wider shot of your space." };
@@ -4588,13 +4609,119 @@ function mealReply(res) {
   const left = n.missing ? '' : `\nAfter this you'd be at ${fmtNum(sofar.kcal + t.kcal)} of ${fmtNum(n.kcal)} kcal and ${sofar.protein + t.protein} of ${n.protein} g protein today.`;
   return { role: 'assistant', content: `${lines}\nTotal: about ${fmtNum(t.kcal)} kcal · ${t.protein} g protein · ${t.carbs} g carbs · ${t.fat} g fat.${left}${res.note ? `\n${res.note}` : ''}\nPhoto estimates can be off by 20% or so.`, act: { type: 'meal', items } };
 }
+function addGear(ids, other) {
+  const set = new Set(profile.equipment);
+  ids.forEach(id => set.add(id));
+  if (other.length) { set.add('other'); profile.equipOther = mergeNames((profile.equipOther || '').split(','), other).join(', '); }
+  profile.equipment = [...set]; saveProfile();
+  $$('#equip-list input').forEach(c => { c.checked = set.has(c.value); });      // keep the tick list in step
+  $('#equip-other-wrap').hidden = !set.has('other'); $('#equip-other').value = profile.equipOther || '';
+}
+/** Join two name lists, tidy them and drop repeats (ignoring capitals and a plural s). */
+function mergeNames(a, b) {
+  const seen = new Set(), key = x => x.toLowerCase().replace(/(?<=[a-z]{3})s$/, '');
+  return [...a, ...b].map(x => String(x).replace(/[<>,]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40)).filter(x => x && !seen.has(key(x)) && seen.add(key(x)));
+}
+
+/* ---- Profile: photos of your gear and food → you check the list → saved ---- */
+const have = { mode: 'equipment', shots: [], items: [], busy: false, run: 0, note: '' };
+const pantry = () => Array.isArray(profile.pantry) ? profile.pantry : [];
+function renderHave() {
+  $$('[data-have]').forEach(b => b.setAttribute('aria-pressed', b.dataset.have === have.mode));
+  const food = have.mode === 'kitchen';
+  $('#have-title').textContent = food ? 'Add photos of your fridge or cupboard' : 'Add photos of your gear';
+  $('#have-thumbs').hidden = !have.shots.length;
+  $('#have-thumbs').innerHTML = have.shots.map(x => `<span class="${x.state}"><img src="${x.thumb}" alt=""></span>`).join('');
+  const msg = have.busy ? 'Looking at your photos…' : have.note;
+  $('#have-status').hidden = !msg; $('#have-status').textContent = msg;
+  $('#have-review').hidden = have.busy || !have.items.length;
+  $('#have-found').innerHTML = have.items.map((x, i) => `<button class="chip-opt${x.maybe ? ' maybe' : ''}" type="button" data-havei="${i}" aria-pressed="${x.on}">${esc(x.name)}${x.maybe ? '<small>not sure</small>' : ''}</button>`).join('');
+  $('#have-food').hidden = !food;
+  $('#food-list').innerHTML = pantry().length ? pantry().map((f, i) => `<button class="chip-opt" type="button" data-foodx="${i}" aria-label="Remove ${esc(f)}">${esc(f)}<small>✕</small></button>`).join('') : '<p class="hint" style="margin:0">Nothing saved yet.</p>';
+}
+function resetHave() { have.run++; have.shots = []; have.items = []; have.busy = false; have.note = ''; }
+const GEAR_WORDS = [['kettlebell', /^kettle ?bells?$/i], ['dumbbells', /^(adjustable )?dumb ?bells?$/i], ['barbell', /^(barbells?|squat rack|power rack|barbell (and|&) rack)$/i], ['bands', /^(resistance|exercise|loop) bands?$|^bands?$/i],
+  ['pullup_bar', /^(pull|chin)[- ]?up bar$/i], ['bench', /^(weight |workout |adjustable )?bench$/i], ['cables', /^cable (machine|tower)$|^cables$/i], ['machines', /^(gym|weight) machines?$/i], ['backpack', /^(weighted )?(backpack|vest)$/i], ['bodyweight', /^bodyweight$/i]];
+function addFound(name, on, maybe, id) {
+  name = String(name).replace(/<[^>]*>/g, ' ').trim();
+  if (!id && have.mode === 'equipment') { const g = GEAR_WORDS.find(w => w[1].test(name)); if (g) { id = g[0]; name = EQUIPMENT.find(e => e[0] === id)[1]; } }
+  const key = id || mergeNames([name], [])[0]; if (!key) return;
+  const old = have.items.find(x => id ? x.id === id : !x.id && mergeNames([x.name], [key]).length === 1);
+  if (old) { if (on) { old.on = true; old.maybe = false; } return; }              // seen clearly in one photo beats "not sure" in another
+  have.items.push({ id: id || null, name: id ? name : key.replace(/^\w/, c => c.toUpperCase()), on, maybe });
+}
+async function takePhotos(files) {
+  const list = [...files].filter(f => f && (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name || ''))).slice(0, 6);
+  if (!list.length) { toast("That isn't a picture I can open"); return; }
+  if (have.busy) { toast('Still reading the last photos'); return; }
+  const mode = have.mode, run = ++have.run, errs = []; let notes = '';
+  have.busy = true; have.note = '';
+  const label = new Map(EQUIPMENT);
+  for (const f of list) {
+    let pic; try { pic = await readPhoto(f); } catch { errs.push('failed'); continue; }
+    if (run !== have.run) return;
+    const shot = { thumb: pic.thumb, state: 'busy' }; have.shots.push(shot); renderHave();
+    try {
+      const res = await readWithAI(mode, pic.full); if (run !== have.run) return;
+      const names = v => (Array.isArray(v) ? v : []).map(x => String(x && x.name || x)).slice(0, 40);
+      if (mode === 'equipment') {
+        names(res.found).forEach(id => label.has(id) && id !== 'other' && addFound(label.get(id), true, false, id));
+        names(res.maybe).forEach(id => label.has(id) && id !== 'other' && addFound(label.get(id), false, true, id));
+        names(res.other).forEach(n => addFound(n, true, false));
+      } else {
+        names(res.items).forEach(n => addFound(n, true, false));
+        names(res.maybe).forEach(n => addFound(n, false, true));
+      }
+      notes = String(res.note || ''); shot.state = 'ok';
+    } catch (e) { if (run !== have.run) return; errs.push(e.message); shot.state = 'bad'; if (e.message !== 'failed') { renderHave(); break; } }
+    renderHave();
+  }
+  have.busy = false;
+  have.note = errs.length ? (PHOTO_ERR[errs[errs.length - 1]] || PHOTO_ERR.failed) : have.items.length ? '' : notes || (mode === 'equipment' ? "I couldn't spot any gear in that photo. Try a wider shot." : "I couldn't spot any food in that photo. Try a closer shot.");
+  renderHave();
+}
+async function pastePhoto() {
+  try {
+    const out = [];
+    for (const it of await navigator.clipboard.read()) { const t = it.types.find(x => x.startsWith('image/')); if (t) out.push(new File([await it.getType(t)], 'pasted', { type: t })); }
+    if (out.length) takePhotos(out); else toast('Copy a picture first, then tap Paste');
+  } catch { toast('Copy a picture first, then tap Paste and allow it'); }
+}
+function saveHave() {
+  const on = have.items.filter(x => x.on);
+  if (!on.length) { toast('Nothing is switched on to save'); return; }
+  if (have.mode === 'equipment') { addGear(on.filter(x => x.id).map(x => x.id), on.filter(x => !x.id).map(x => x.name)); toast('Gear saved. New sessions will use it.'); }
+  else { profile.pantry = mergeNames(pantry(), on.map(x => x.name)).slice(0, 80); saveProfile(); toast('Food saved. See Coach → Fuel for meal ideas.'); }
+  resetHave(); renderHave();
+}
+function bindHave() {
+  const card = $('#have-card'), drop = $('#have-drop'), shown = () => card.offsetParent !== null;
+  $$('[data-have]').forEach(b => b.addEventListener('click', () => { if (b.dataset.have === have.mode) return; have.mode = b.dataset.have; resetHave(); renderHave(); }));
+  $('#have-pick').addEventListener('click', () => { const f = $('#have-file'); f.value = ''; f.click(); });
+  $('#have-file').addEventListener('change', e => { if (e.target.files.length) takePhotos(e.target.files); });
+  $('#have-paste').addEventListener('click', pastePhoto);
+  document.addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].filter(x => /^image\//.test(x.type)); if (shown() && f.length) { e.preventDefault(); takePhotos(f); } });
+  const hasFile = e => e.dataTransfer && [...e.dataTransfer.types].some(t => t === 'Files' || t === 'text/uri-list');
+  document.addEventListener('dragover', e => { if (!shown() || !hasFile(e)) return; e.preventDefault(); drop.classList.toggle('over', card.contains(e.target)); });
+  document.addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove('over'); });
+  document.addEventListener('drop', e => {
+    drop.classList.remove('over'); if (!shown() || !hasFile(e)) return;
+    e.preventDefault();                                             // a missed drop must not replace the app with the picture
+    if (!card.contains(e.target)) return;
+    if (e.dataTransfer.files.length) takePhotos(e.dataTransfer.files); else toast('Save that picture first, then add it here');
+  });
+  $('#have-found').addEventListener('click', e => { const b = e.target.closest('[data-havei]'); if (!b) return; const x = have.items[+b.dataset.havei]; x.on = !x.on; renderHave(); });
+  $('#have-add').addEventListener('submit', e => { e.preventDefault(); const t = $('#have-add-text'); t.value.split(',').forEach(n => { if (n.trim()) addFound(n, true, false); }); t.value = ''; renderHave(); });
+  $('#have-save').addEventListener('click', saveHave);
+  $('#have-cancel').addEventListener('click', () => { resetHave(); renderHave(); });
+  $('#food-add').addEventListener('submit', e => { e.preventDefault(); const t = $('#food-add-text'); if (!t.value.trim()) return; profile.pantry = mergeNames(pantry(), t.value.split(',').map(x => x.trim().replace(/^\w/, c => c.toUpperCase()))).slice(0, 80); saveProfile(); t.value = ''; renderHave(); });
+  $('#food-list').addEventListener('click', e => { const b = e.target.closest('[data-foodx]'); if (!b) return; profile.pantry = pantry().filter((_, i) => i !== +b.dataset.foodx); saveProfile(); renderHave(); });
+  renderHave();
+}
 function chatAction(i) {
   const log = getChat(), m = log[i]; if (!m || !m.act || m.act.done) return;
   if (m.act.type === 'equip') {
-    const set = new Set(profile.equipment);
-    m.act.ids.forEach(id => set.add(id));
-    if (m.act.other.length) { set.add('other'); profile.equipOther = [...new Set([...(profile.equipOther || '').split(',').map(x => x.trim()).filter(Boolean), ...m.act.other])].join(', '); }
-    profile.equipment = [...set]; saveProfile();
+    addGear(m.act.ids, m.act.other);
     if (typeof renderAll === 'function') renderAll();
     toast('Equipment saved. New sessions will use it.');
   } else {
@@ -4606,6 +4733,7 @@ function chatAction(i) {
 }
 
 function bindLab() {
+  bindHave();
   if ($('#lab-goals')) $('#lab-goals').addEventListener('click', e => { const b = e.target.closest('[data-labgoal]'); if (!b) return; profile.goal = b.dataset.labgoal; saveProfile(); renderLab(); });
   $$('[data-labtab]').forEach(b => b.addEventListener('click', () => { lab.tab = b.dataset.labtab; renderLab(); }));
   $('#lab-diet').addEventListener('change', e => { profile.diet = e.target.value; saveProfile(); renderFuel(); });

@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=2">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/agon-icon-180.png">
   <link rel="apple-touch-icon-precomposed" sizes="180x180" href="icons/agon-icon-180.png">
-  <link rel="preload" href="style.css?v=206" as="style">
+  <link rel="preload" href="style.css?v=207" as="style">
   <link rel="preload" href="fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/GeistMono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="modulepreload" href="vendor/three.module.min.js">
@@ -75,7 +75,7 @@
   @media (prefers-reduced-motion: reduce) { #boot *, #boot *::before, #boot *::after { animation: none !important; } #boot .bl-scan { display: none; } }
   </style>
   <noscript><style>#boot { display: none; }</style></noscript>
-  <script type="module" src="app.js?v=206"></script>
+  <script type="module" src="app.js?v=207"></script>
 </head>
 <body>
 <!-- LOADING SCREEN: the Agōn logo is forged from its own blueprint as the app downloads. window.__boot is fed by app.js and avatar.js. -->
@@ -236,7 +236,7 @@
   };
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=206">
+<link rel="stylesheet" href="style.css?v=207">
 
 <!-- ICON SPRITE: two-tone line icons (i-*) and UI glyphs (g-*) -->
 <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
@@ -922,6 +922,39 @@
       <label class="field"><span>Resting heart rate (bpm)</span><input type="number" inputmode="numeric" min="35" max="120" id="f-rhr"></label>
       <div class="physique" id="physique" hidden></div>
     </div>
+    </div>
+
+    <div class="card" id="have-card">
+      <div class="card-head"><h2>Show Agōn what you have</h2><span class="label">Photos</span></div>
+      <div class="have-tabs" role="group" aria-label="What is in the photo">
+        <button class="chip-opt" type="button" data-have="equipment" aria-pressed="true">My gear</button>
+        <button class="chip-opt" type="button" data-have="kitchen" aria-pressed="false">My food</button>
+      </div>
+      <div class="have-drop" id="have-drop">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+        <b id="have-title">Add photos of your gear</b>
+        <small>Take one, choose some, paste, or drag them here</small>
+        <div class="have-btns">
+          <button class="btn btn-primary" type="button" id="have-pick">Add photos</button>
+          <button class="btn btn-secondary" type="button" id="have-paste">Paste</button>
+        </div>
+        <input type="file" id="have-file" accept="image/*" multiple hidden>
+      </div>
+      <div class="have-thumbs" id="have-thumbs" hidden></div>
+      <p class="hint" id="have-status" role="status" hidden></p>
+      <div id="have-review" hidden>
+        <b class="have-q">Did I get this right?</b>
+        <p class="hint" style="margin:2px 0 10px">Tap anything that's wrong to switch it off. Add whatever I missed.</p>
+        <div class="have-chips" id="have-found"></div>
+        <form class="acct-row" id="have-add"><input type="text" id="have-add-text" maxlength="60" autocomplete="off" placeholder="Something I missed" aria-label="Add something I missed"><button class="btn btn-secondary">Add</button></form>
+        <div class="have-btns wide"><button class="btn btn-primary" type="button" id="have-save">Save</button><button class="btn btn-secondary" type="button" id="have-cancel">Cancel</button></div>
+      </div>
+      <div id="have-food" hidden>
+        <span class="label">Food you have at home</span>
+        <div class="have-chips" id="food-list"></div>
+        <form class="acct-row" id="food-add"><input type="text" id="food-add-text" maxlength="60" autocomplete="off" placeholder="Type a food, e.g. eggs" aria-label="Add a food"><button class="btn btn-secondary">Add</button></form>
+      </div>
+      <p class="hint" style="margin-bottom:0">Reading a photo needs internet: it's sent to Cloudflare's AI to be read. Your saved lists work offline.</p>
     </div>
 
     <div class="card">

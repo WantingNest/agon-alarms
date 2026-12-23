@@ -210,6 +210,26 @@ const FOODS = {
     vegan: [['Tofu (200 g) stir-fry with rice and vegetables', 30], ['Lentil dahl (300 g) with rice', 21], ['Tempeh (150 g) bowl with quinoa and greens', 33], ['Soy milk smoothie (400 ml) with oats, banana and peanut butter', 24]],
   },
 };
+/* Meals from food at home. Protein is for the portion shown; level 0 = vegan, 1 = vegetarian, 2 = meat or fish. */
+const HOME_PROTEIN = [
+  [/chicken/i, 'chicken (150 g)', 45, 2], [/turkey/i, 'turkey (150 g)', 43, 2], [/salmon/i, 'salmon (150 g)', 32, 2], [/tuna/i, 'tuna (1 can)', 26, 2], [/beef|steak|mince/i, 'beef (150 g)', 38, 2],
+  [/pork|ham\b/i, 'pork (150 g)', 38, 2], [/prawn|shrimp/i, 'prawns (150 g)', 34, 2], [/\bfish|cod|mackerel|sardine/i, 'fish (150 g)', 32, 2],
+  [/^(?!.*(noodle|plant)).*\beggs?\b/i, 'eggs (3)', 19, 1], [/cottage cheese/i, 'cottage cheese (200 g)', 23, 1], [/yog(h)?urt|skyr/i, 'yogurt (250 g)', 20, 1, 'sweet'], [/paneer|halloumi/i, 'paneer (80 g)', 15, 1],
+  [/tofu/i, 'tofu (200 g)', 26, 0], [/tempeh/i, 'tempeh (150 g)', 29, 0], [/lentil|dahl|\bdal\b/i, 'lentils (250 g cooked)', 22, 0], [/chickpea|hummus/i, 'chickpeas (200 g)', 15, 0], [/^(?!.*(green|coffee|jelly|vanilla)).*\bbeans?\b/i, 'beans (200 g)', 15, 0], [/edamame/i, 'edamame (150 g)', 17, 0],
+];
+const HOME_CARB = /\brice\b|pasta|spaghetti|noodle|potato|bread|toast|tortilla|wrap|quinoa|couscous|bagel/i, HOME_VEG = /broccoli|spinach|carrot|tomato|pepper|onion|lettuce|salad|cucumber|courgette|zucchini|mushroom|cabbage|kale|\bpeas\b|green bean|cauliflower|\bcorn\b|asparagus|vegetable|greens/i,
+  HOME_FRUIT = /banana|apple|berr(y|ies)|orange|mango|grape|\bfruit|kiwi|\bpear|peach|pineapple/i, HOME_OATS = /\boats?\b|oatmeal|granola|muesli/i;
+export function kitchenMeals(foods = [], diet = 'omnivore') {
+  const max = diet === 'vegan' ? 0 : diet === 'vegetarian' ? 1 : 2, low = x => String(x).toLowerCase(), pick = re => foods.filter(f => re.test(f)).map(low);
+  const carbs = pick(HOME_CARB), veg = pick(HOME_VEG), fruit = pick(HOME_FRUIT), oats = pick(HOME_OATS);
+  const plantBased = /vegan|plant|soy|soya|oat|coconut|almond/i;
+  return HOME_PROTEIN.filter(p => p[3] <= max && foods.some(f => p[0].test(f)) || (p[3] === 1 && max === 0 && foods.some(f => p[0].test(f) && plantBased.test(f) && p[4])))
+    .slice(0, 4).map((p, i) => {
+      const sides = p[4] ? [oats[0], fruit[i % (fruit.length || 1)]] : [carbs[i % (carbs.length || 1)], veg[i % (veg.length || 1)]];
+      const parts = [p[1], ...sides.filter(Boolean)], text = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
+      return { text: text[0].toUpperCase() + text.slice(1), protein: p[4] && max === 0 ? 10 : p[2] };
+    });
+}
 /** MET values for a session type (Compendium of Physical Activities). */
 const MET = { strength: 5, conditioning: 8, mobility: 2.5 };
 
