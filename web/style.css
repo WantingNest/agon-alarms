@@ -2008,3 +2008,23 @@ html[data-bg="mountains"] .cmd > canvas { inset: 0 -14px; width: calc(100% + 28p
 .have-chips .chip-opt[aria-pressed="false"] { opacity: .6; text-decoration: line-through; }
 .have-chips .chip-opt.maybe[aria-pressed="false"] { text-decoration: none; }
 .have-chips small { opacity: .75; margin-left: 6px; }
+
+/* ---- Routine day: plain calendar blocks, nothing overlaps ---- */
+#rd-tl .rd-hr { height: var(--row, 60px); grid-template-columns: 52px 1fr; }
+#rd-tl .rd-hl { font-size: .72rem; font-weight: 500; color: var(--muted); }
+#rd-tl .rd-block { left: calc(56px + (100% - 56px) * var(--lane, 0) / var(--lanes, 1)); right: auto; width: calc((100% - 56px) * var(--span, 1) / var(--lanes, 1) - 3px);
+  box-sizing: border-box; padding: 5px 10px; border: 0; border-radius: 8px; background: var(--c); color: #1a0800; box-shadow: none; touch-action: pan-y; -webkit-touch-callout: none; }
+#rd-tl .rd-block b { font-size: .86rem; font-weight: 650; line-height: 1.25; color: inherit; }
+#rd-tl .rd-block small { font-size: .74rem; line-height: 1.25; margin: 1px 0 0; color: inherit; opacity: .85; }
+#rd-tl .rd-block.tall b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+#rd-tl .rd-block.short { display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 6px; }
+#rd-tl .rd-block.short b { font-size: .78rem; line-height: 1; flex: 0 1 auto; min-width: 0; padding: 2px 0; }
+#rd-tl .rd-block.short small { font-size: .7rem; line-height: 1; margin: 0; flex: none; }
+#rd-tl .rd-block:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+#rd-tl .rd-block.dragging { transform: none; box-shadow: 0 10px 26px rgba(0, 0, 0, .5), 0 0 0 2px #fff; }
+.rd-now { position: absolute; left: 50px; right: 0; height: 2px; margin-top: -1px; background: #ff4d3d; pointer-events: none; z-index: 3; }
+.rd-now::before { content: ""; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: inherit; }
+.rw-zoom.open .rd-tl-card.card { background: transparent !important; padding-top: 4px; }
+.rw-zoom.open .rwz-body { padding-top: 0; }
+.rw-zoom.open .backbar { position: sticky; top: 0; z-index: 5; margin: 0 -16px 4px; padding: 10px 16px; background: var(--surface-2); }
+#rd-tl .rd-line { border-top-color: rgba(255, 255, 255, .11); }

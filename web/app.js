@@ -2196,7 +2196,7 @@ function openRoutineDay(i) {
   panel.hidden = false; panel.classList.remove('anim'); panel.classList.add('open');
   $('#view-calendar').classList.add('day-open');
   placeDayPanel();
-  panel.scrollTop = 0;
+  panel.scrollTop = 0; scrollToBlock();
 }
 function closeDayInstant() {
   cal.zoom = false;
@@ -2209,7 +2209,7 @@ function closeDayInstant() {
 function renderRoutineDay() {
   const i = cal.day, R = editRoutine(), items = dayItems(i, R), list = items.filter(x => x.s), done = tasksDone(localDate()), isToday = weekdayIdx(localDate()) === i;
   $('#rd-title').textContent = DAYS_LONG[i];
-  $('#rd-sub').textContent = `Every ${DAYS_LONG[i]}`;
+  $('#rd-sub').textContent = 'Every week · tap a time to add';
   let wn = 0;
   $('#rd-current').innerHTML = items.length ? items.map(({ slot, k, s, task }) => task ? `
     <div class="card rd-cur rd-task" style="--c:${TASK_COLOR}">
@@ -2244,42 +2244,68 @@ function renderRoutineDay() {
     : '<p class="hint" style="margin:0">No saved sessions yet. Make one in the Session tab, then add it here.</p>';
 }
 
-/** Hour-by-hour view of one routine day (5:00–23:00); rows fade in one after another. */
-const TL_FROM = 5, TL_TO = 23, TL_ROW = 46;
+/** Hour-by-hour view of one routine day, laid out like a calendar app: nothing is ever drawn on top of anything else.
+    TL.row = px per hour. It grows on days with short, back-to-back things so each keeps a readable line of its own. */
+const TL = { from: 5, to: 23, row: 60 }, TL_MIN = 22, tlY = min => (min / 60 - TL.from) * TL.row;
+/** Full width by default; only things that share the same time sit side by side, and only for that stretch. */
+function tlLayout(list) {
+  const items = list.map(x => ({ ...x, a: x.slot.start, b: Math.min(1440, x.slot.start + Math.max(1, x.mins)) })).sort((p, q) => p.a - q.a || q.b - p.b);
+  let row = 60;
+  items.forEach((x, i) => { const n = items[i + 1]; if (n && n.a >= x.b) row = Math.max(row, TL_MIN * 60 / (n.a - x.a)); });
+  TL.row = Math.min(132, Math.ceil(row));
+  TL.from = Math.min(5, ...items.map(x => Math.floor(x.a / 60)));
+  let group = [], bottom = -1;
+  const close = () => {
+    const n = Math.max(0, ...group.map(x => x.lane + 1));
+    group.forEach(x => {                                                        // widen into any free columns on the right
+      let span = 1; while (x.lane + span < n && !group.some(o => o.lane === x.lane + span && o.y < x.y2 && x.y < o.y2)) span++;
+      x.lanes = n; x.span = span;
+    });
+    group = [];
+  };
+  items.forEach(x => {
+    x.y = tlY(x.a); x.y2 = Math.max(tlY(x.b), x.y + TL_MIN);
+    if (x.y >= bottom - .5) { close(); bottom = -1; }
+    let lane = 0; while (group.some(o => o.lane === lane && o.y2 > x.y + .5)) lane++;
+    x.lane = lane; group.push(x); bottom = Math.max(bottom, x.y2);
+  });
+  close();
+  return items;
+}
 function renderDayTimeline(i, list) {
-  const tl = $('#rd-tl');
-  const busy = h => list.some(({ slot, mins }) => slot.start < (h + 1) * 60 && slot.start + mins > h * 60);
+  const tl = $('#rd-tl'), panel = $('#rw-zoom'), was = { ...TL }, first = cal.animTL || tl.dataset.day !== String(i);
+  const items = tlLayout(list), offset = first ? 0 : panel.scrollTop - tl.offsetTop;
   let html = '';
-  for (let h = TL_FROM; h <= TL_TO; h++) {
+  for (let h = TL.from; h <= TL.to; h++) {
     const label = `${String(h).padStart(2, '0')}:00`;
-    html += `<button class="rd-hr${busy(h) ? ' busy' : ''}" data-hr="${h}" style="--i:${h - TL_FROM}" aria-label="${label}${list.length ? ', move a workout here' : ''}">
+    html += `<button class="rd-hr" data-hr="${h}" style="--i:${h - TL.from}" aria-label="${label}, add something here">
       <span class="rd-hl num">${label}</span><span class="rd-line"></span></button>`;
   }
-  // overlapping workouts sit side by side
-  const lanes = [];
-  const placed = list.map(x => {
-    const end = x.slot.start + x.mins;
-    let lane = lanes.findIndex(e => e <= x.slot.start);
-    if (lane < 0) { lane = lanes.length; lanes.push(end); } else lanes[lane] = end;
-    return { ...x, lane, end };
-  });
-  const nl = Math.max(1, lanes.length);
-  html += placed.map(({ slot, k, s, task, title, color, lane, end }) => {
-    const mins = end - slot.start, top = ((slot.start / 60) - TL_FROM) * TL_ROW, hgt = Math.max(TL_ROW * 0.8, (mins / 60) * TL_ROW);
-    return `<div class="rd-block${task ? ' task' : ''}" data-blk="${k}" style="--c:${color};top:${top}px;height:${hgt}px;--lane:${lane};--lanes:${nl}" aria-label="${esc(title)} at ${fmtHM(slot.start)}. Tap to edit, hold to move.">
-      <span class="rd-grip" aria-hidden="true"></span>
-      <b>${task ? '✓ ' : ''}${esc(title)}</b>
-      <small class="num rd-when">${fmtHM(slot.start)} – ${fmtHM(end)} · ${mins} min</small>
-      ${s ? `<ol>${s.w.exercises.slice(0, Math.max(0, Math.floor(hgt / 18) - 2)).map(x => `<li>${esc(x.name)} <em class="num">${x.sets}×${x.work_type === 'timed' ? x.work_value + 's' : x.work_value}</em></li>`).join('')}</ol>` : task.desc && hgt > 60 ? `<p class="rd-desc">${esc(task.desc)}</p>` : ''}
+  html += items.map(({ slot, k, task, title, color, lane, lanes, span, y, y2, mins }) => {
+    const h = y2 - y - 2, size = h < 40 ? ' short' : h >= 58 ? ' tall' : '', when = `${fmtHM(slot.start)} – ${fmtHM((slot.start + mins) % 1440)}`;
+    return `<div class="rd-block${task ? ' task' : ''}${size}" data-blk="${k}" role="button" tabindex="0" style="--c:${color};top:${y + 1}px;height:${h}px;--lane:${lane};--lanes:${lanes};--span:${span}" aria-label="${esc(title)}, ${when}. Tap to edit, hold to move.">
+      <b>${esc(title)}</b><small class="num rd-when">${size === ' short' ? fmtHM(slot.start) : when}</small>
     </div>`;
   }).join('');
-  tl.style.height = `${(TL_TO - TL_FROM + 1) * TL_ROW}px`;
+  if (weekdayIdx(localDate()) === i) html += '<div class="rd-now" id="rd-now" aria-hidden="true"></div>';
+  tl.dataset.day = i;
+  tl.style.setProperty('--row', `${TL.row}px`);
+  tl.style.height = `${(TL.to - TL.from + 1) * TL.row}px`;
   tl.innerHTML = html;
-  $('#rd-tl-hint').textContent = list.length ? 'Tap a time to add · tap to edit · hold to move' : 'Tap a time to add';
+  placeNow();
+  // if the hours changed size, stay at the same time of day
+  if (!first && offset > 0 && (was.row !== TL.row || was.from !== TL.from)) panel.scrollTop = tl.offsetTop + (offset / was.row + was.from - TL.from) * TL.row;
   // the rows fade in only when the day first opens; moving or adding a workout updates in place (no replay, no flicker)
   if (cal.animTL) { cal.animTL = false; tl.classList.remove('in'); void tl.offsetWidth; tl.classList.add('in'); }
   else tl.classList.remove('in');
 }
+/** The line that shows what time it is now (today only). */
+function placeNow() {
+  const n = $('#rd-now'); if (!n) return;
+  const d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+  n.hidden = m < TL.from * 60; n.style.top = `${tlY(m)}px`;
+}
+setInterval(() => { if (cal.zoom && !document.hidden) placeNow(); }, 30000);
 
 /** Timeline blocks: tap to edit; press and hold, then move, to drag a minute at a time. */
 function bindTimelineDrag() {
@@ -2299,11 +2325,11 @@ function bindTimelineDrag() {
     if (!drag.held) { if (Math.hypot(dy, e.clientX - drag.x0) > 8) { drag.gone = true; clearTimeout(hold); } return; }
     if (!drag.moved && Math.abs(dy) < 2) return;
     drag.moved = true;
-    const mins = Math.round(drag.start0 + (dy / TL_ROW) * 60);
-    drag.start = clamp(mins, TL_FROM * 60, TL_TO * 60 + 45);
-    drag.blk.style.top = `${((drag.start / 60) - TL_FROM) * TL_ROW}px`;
+    const mins = Math.round(drag.start0 + (dy / TL.row) * 60);
+    drag.start = clamp(mins, TL.from * 60, TL.to * 60 + 45);
+    drag.blk.style.top = `${tlY(drag.start) + 1}px`;
     const sl = editDays()[cal.day][drag.k], s = sl.sid && findSession(sl.sid), len = sl.task ? sl.task.mins : s ? estimateMinutes(s.w) : 0;
-    drag.blk.querySelector('.rd-when').textContent = `${fmtHM(drag.start)} – ${fmtHM(drag.start + len)}`;
+    drag.blk.querySelector('.rd-when').textContent = drag.blk.classList.contains('short') ? fmtHM(drag.start) : `${fmtHM(drag.start)} – ${fmtHM((drag.start + len) % 1440)}`;
     // keep the dragged block in view inside the scrolling box
     const p = $('#rw-zoom'), r = drag.blk.getBoundingClientRect(), pr = p.getBoundingClientRect();
     if (r.top < pr.top + 30) p.scrollTop -= 8; else if (r.bottom > pr.bottom - 30) p.scrollTop += 8;
@@ -2320,6 +2346,10 @@ function bindTimelineDrag() {
   };
   tl.addEventListener('pointerup', end);
   tl.addEventListener('pointercancel', end);
+  // a swipe that starts on a block scrolls the day; once a block is held, the page stays still so it can be moved
+  tl.addEventListener('touchmove', e => { if (drag && drag.held) e.preventDefault(); }, { passive: false });
+  tl.addEventListener('contextmenu', e => { if (e.target.closest('.rd-block')) e.preventDefault(); });
+  tl.addEventListener('keydown', e => { const b = e.target.closest('.rd-block'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openSlotEdit(+b.dataset.blk); } });
 }
 
 /** Drag a workout chip from one day to another in the week. Hold briefly on touch screens. */
@@ -2381,10 +2411,11 @@ function bindWeekDrag() {
 
 const ZOOM_EASE = 'cubic-bezier(.22,.8,.2,1)', ZOOM_MS = 620;
 const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-const scrollToBlock = () => setTimeout(() => {
-  const blk = $('#rd-tl .rd-block'), p = $('#rw-zoom');
-  if (blk && cal.zoom) p.scrollTo({ top: Math.max(0, blk.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop - 90), behavior: 'smooth' });
-}, 220);
+const scrollToBlock = () => {
+  const tops = $$('#rd-tl .rd-block').map(b => parseFloat(b.style.top)), p = $('#rw-zoom'); if (!tops.length || !cal.zoom) return;
+  const y = $('#rd-tl').getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop + Math.min(...tops);
+  if (y > p.clientHeight * .6) p.scrollTo({ top: y - 110, behavior: reduceMotion() ? 'auto' : 'smooth' });      // already in view: stay put
+};
 
 /** Transform that magnifies the week so the tapped day exactly fills the box (camera zoom). */
 function zoomTransform(btn) {
@@ -2438,7 +2469,7 @@ function zoomIntoDay(btn, i) {
     view.classList.add('day-open');
     [cam, show, body, ...others, ...inner].forEach(a => a.cancel());
     $('#rwz-body').style.transformOrigin = '';
-    panel.scrollTop = 0;
+    panel.scrollTop = 0; scrollToBlock();
   };
 }
 
@@ -2588,7 +2619,7 @@ function slotMode(edit) {
 }
 function openSlotSheet(start) {
   slotMode(false);
-  cal.addAt = clamp(start, TL_FROM * 60, TL_TO * 60 + 45);
+  cal.addAt = clamp(start, 0, 23 * 60 + 45);
   $('#slot-title').textContent = `Add at ${fmtHM(cal.addAt)}`;
   $('#slot-sub').textContent = `Every ${DAYS_LONG[cal.day]}`;
   $('#rd-task-form').reset();
