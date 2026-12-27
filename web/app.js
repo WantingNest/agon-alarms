@@ -30,7 +30,11 @@
 
 import { initLife, addLifeGoal } from './life-extension.js';
 import { EXERCISE_DB } from './exercise-db.js';
-import { LINES, fetchNames, cueFor, PACKS as VOICE_PACKS, charFor, lockerLine, initVoice, loadPack, warm as warmVoice, speak as speakPack, stop as stopVoice } from './voice-coach.js';
+import { LEVELS, LEVEL_KEYS, below, applyLevel, soreness, saveCheck, getChecks, calibration, soreCal, painNow, allowed } from './levels.js';
+import { safetyFor, STOP_SIGNS, AFTER_HARD } from './safety.js';
+import { making, makingNow, coachScene } from './making.js';
+import * as posture from './posture.js';
+import { LINES, fetchLines, lineReady, fetchNames, cueFor, PACKS as VOICE_PACKS, charFor, lockerLine, initVoice, loadPack, warm as warmVoice, speak as speakPack, stop as stopVoice } from './voice-coach.js';
 import { readPlan } from './plan-reader.js';
 import { account, authEnabled, loadClerk, syncFromClerk, saveUsername, savePhoto, removePhoto, signOut, mountAuthForm, clerkInstance, initials } from './auth.js';
 import { computeLevels, levelBand, fmtValue, NORMS, MAX_LEVEL } from './norms.js';
@@ -699,7 +703,7 @@ function restBetween(ex, cur, next) {
 }
 
 /** Seconds a set takes: timed value, or reps × tempo + set-up (same rule the player uses). */
-const workSeconds = ex => (ex.work_type === 'timed' ? ex.work_value : Math.round(ex.work_value * (profile.tempo || 3.5) + 5));
+const workSeconds = ex => (ex.work_type === 'timed' ? ex.work_value : Math.round(ex.work_value * (profile.tempo || 3.5) * (ex.slack || 1) + 5));
 
 function estimateMinutes(w) {
   if (!w.exercises.length) return 0;
@@ -1298,7 +1302,7 @@ const RING_C = 2 * Math.PI * 90;
 const player = {
   w: null, sid: null, eid: null, steps: [], i: 0, running: false, paused: false,
   endAt: 0, pausedAt: 0, lastWhole: null, timer: null,
-  startedAt: 0, setsDone: 0, totalWork: 0, log: [], loads: [],
+  startedAt: 0, setsDone: 0, totalWork: 0, log: [], loads: [], warned: new Set(),
 };
 const cur = () => player.steps[player.i];
 
@@ -1320,7 +1324,11 @@ function buildSteps(w) {
 }
 
 /** Fetch any exercise names the coach's recordings don't have, in the same voice, before they're needed. */
-function warmNames(w) { if (profile.voice && w && w.exercises) fetchNames(charOf(), w.exercises.map(e => e.name), VOICE_API).catch(() => null); }
+function warmNames(w) {
+  if (!profile.voice || !w || !w.exercises) return;
+  const c = charOf();
+  fetchLines(c, [...w.exercises.map(e => safetyFor(e.name).say), STOP_SIGNS], VOICE_API).catch(() => null).then(() => fetchNames(c, w.exercises.map(e => e.name), VOICE_API)).catch(() => null);
+}
 
 function startWorkout(w, sid = null, eid = null) {
   stopTimer();
@@ -1344,6 +1352,7 @@ function startWorkout(w, sid = null, eid = null) {
     if (last && last.unit === profile.unit) return { val: last.val, each: last.each };
     return parseLoad(ex.suggested_weight);
   });
+  player.warned = new Set();
   warmNames(w);
   $('#player-empty').hidden = true;
   $('#reward').hidden = true;
@@ -1377,7 +1386,11 @@ function announce(st) {
     newEx: pj < 0 || player.steps[pj].ei !== st.ei,
     changed: pj < 0 || player.steps[pj].ei !== st.ei };
   if (st.kind === 'ready') sayLine('ready', d);
-  else if (st.kind === 'work') sayLine('set', d);
+  else if (st.kind === 'work') {
+    sayLine('set', d);
+    const note = safetyFor(ex.name).say, first = pj < 0;                     // the reminder comes with the first set of each exercise, in the coach's own voice
+    if (!player.warned.has(note) && st.dur >= 15 && lineReady(charOf(), note)) { player.warned.add(note); say(first && lineReady(charOf(), STOP_SIGNS) ? [note, STOP_SIGNS] : [note], { interrupt: false }); }
+  }
   else if (st.kind === 'rest') sayLine('rest', d);
 }
 
@@ -1481,7 +1494,10 @@ function render() {
   $('#p-phase').textContent = { ready: 'GET READY', work: 'WORK', rest: 'RECOVER · UP NEXT' }[st.kind];
   $('#p-name').textContent = ex.name;
   $('#p-weight').innerHTML = `${ico('i-kettlebell')}${esc(loadPhrase(ex, st.ei))}`;
-  $('#p-rpe').innerHTML = `${ico('i-fire')}RPE ${ex.difficulty_rpe}`;
+  $('#p-rpe').innerHTML = `${ico('i-fire')}${w.level && ex.how ? LEVELS[w.level].name : `RPE ${ex.difficulty_rpe}`}`;
+  $('#p-how').textContent = ex.how || ''; $('#p-how').hidden = !ex.how;
+  const safe = safetyFor(ex.name); $('#p-careful').textContent = safe.careful; $('#p-stop').textContent = safe.stop;
+  $('#p-signs').hidden = !(st.kind === 'ready' || w.level === 'hard' || w.level === 'impossible');
   $('#p-cue').textContent = ex.coaching_cue ? `“${ex.coaching_cue}”` : '';
   const load = player.loads[st.ei];
   $('#p-wstep').hidden = !load;
@@ -1551,6 +1567,7 @@ function finishWorkout() {
   const r = applyRewards(w, player.log);
   renderDumbbell();
   if (player.log.length) syncBoard();
+  if (player.log.length && w.level === 'impossible') saveCheck({ t: Date.now(), level: 'impossible', name: w.session_title });   // counts for the 3-day rest even if you skip the questions
   if (player.log.length) {
     if (player.eid && getEvents().some(e => e.id === player.eid)) updateEvent(player.eid, { done: true });
     else {
@@ -1580,6 +1597,7 @@ function regionRows(st, gains) {
 }
 
 function showReward(r, mins) {
+  renderCheck(player.w);
   $('#player').hidden = true;
   $('#reward').hidden = false;
   const stage = $('.rw-stage');
@@ -2680,12 +2698,14 @@ function openSessionSheet({ sid, eid }) {
   const w = s.w;
   $('#ss-title').innerHTML = `<span class="ss-dot" style="--c:${catColor(w)}"></span>${esc(w.session_title)}`;
   $('#ss-sub').textContent = drawerSub(w, ev);
+  $('#ss-level').hidden = !w.level;
+  if (w.level) $('#ss-level').innerHTML = `<b style="color:${LEVELS[w.level].color}">${LEVELS[w.level].name}</b> ${esc(w.levelWhy || LEVELS[w.level].desc)}${w.sore ? `<small>Sore muscles tomorrow: ${w.sore.word} (about ${w.sore.p}%, an estimate)</small>` : ''}`;
   $('#ss-list').innerHTML = w.exercises.map((ex, i) => {
     const work = ex.work_type === 'timed' ? `${ex.work_value}s` : `${ex.work_value} reps`;
     return `<li>${tile(exIcon(ex), 'sm')}<div>
       <div class="ex-name">${esc(ex.name)}</div>
-      <div class="ex-meta">${ex.sets} × ${esc(work)} · RPE ${ex.difficulty_rpe}</div>
-      ${ex.coaching_cue ? `<div class="ex-cue">${esc(ex.coaching_cue)}</div>` : ''}
+      <div class="ex-meta">${ex.sets} × ${esc(work)} · ${w.level && ex.how ? LEVELS[w.level].name : `RPE ${ex.difficulty_rpe}`}</div>
+      ${ex.how ? `<div class="ex-how">${esc(ex.how)}</div>` : ''}${ex.coaching_cue ? `<div class="ex-cue">${esc(ex.coaching_cue)}</div>` : ''}
       <div class="dr-edit">
         <input type="text" value="${esc(ex.suggested_weight)}" data-dw="${i}" aria-label="Load for ${esc(ex.name)}" maxlength="40">
         <div class="dr-rest" aria-label="Rest">
@@ -2885,10 +2905,12 @@ function afterCreate(sid) {
 }
 
 /** Shared generation: on-device AI when running, otherwise the rule engine. */
-async function generateSession({ aiPrompt, rulePrompt, ruleOpts, ruleBuild, category, rpe, statusEl, btn, post }) {
+async function generateSession({ aiPrompt, rulePrompt, ruleOpts, ruleBuild, category, rpe, level, minutes, statusEl, btn, post }) {
   if (ai.busy) return;
   ai.busy = true; window.__agonAI = true;
   btn.disabled = true;
+  const mk = making('session', { questions: COOK });
+  await new Promise(r => setTimeout(r, 60));                              // let the scene appear before the work starts
   let w = null, src = 'quick';
   try {
   try {
@@ -2908,6 +2930,9 @@ async function generateSession({ aiPrompt, rulePrompt, ruleOpts, ruleBuild, cate
   } catch (e) { console.warn('AI generation failed; using the rule engine', e); w = null; }
   if (!w) w = ruleBuild ? ruleBuild() : quickBuild(rulePrompt, profile, ruleOpts);
   if (rpe) w.exercises.forEach(ex => { if (!/warm-up|prep|circles/i.test(ex.name)) ex.difficulty_rpe = rpe; });
+  const ans = await mk.done();
+  if (level) useLevel(w, level, minutes || 0, ans);
+  else if (ans.energy === 'low' || ans.sore === 'very') { w.exercises.forEach(ex => { if (ex.sets > 1) ex.sets--; if (ans.sore === 'very') ex.difficulty_rpe = Math.min(ex.difficulty_rpe, 6); }); w.estimated_minutes = estimateMinutes(w); }
   w.category = category || sessionCategory(w);
   statusEl.textContent = src === 'ai' ? 'Compiled by the on-device AI.' : 'Compiled instantly by the Smart Rule Engine.';
   if (w._title) { w.session_title = w._title; delete w._title; }
@@ -2919,6 +2944,7 @@ async function generateSession({ aiPrompt, rulePrompt, ruleOpts, ruleBuild, cate
     statusEl.textContent = "Couldn't build that session. Try again or change the options.";
     toast("Couldn't build that session. Please try again.");
   } finally {
+    mk.close();
     ai.busy = false; window.__agonAI = false;
     btn.disabled = false;
   }
@@ -2931,20 +2957,37 @@ const GROUP_OPTS = [
   ['lower', 'Legs', 'i-body', 'legs'], ['core', 'Core', 'i-target', 'core'],
   ['cardio', 'Conditioning', 'i-heart', 'cardio hiit'], ['full', 'Full body', 'i-dumbbell', 'full body'],
 ];
-const RPE_INFO = {
-  6: ['Easy', '4+ reps in reserve', '#FFC078'], 7: ['Moderate', '3 reps in reserve', '#FF7A1A'],
-  8: ['Hard', '2 reps in reserve', '#FFB020'], 9: ['Very hard', '1 rep in reserve', '#FF8A3D'], 10: ['Max', 'Nothing left', '#FF5722'],
-};
-const q = { groups: new Set(['full']), dur: 45, rpe: 8 };
+const q = { groups: new Set(['full']), dur: 45, level: 'inter' };
+const levelRow = (attr, cur) => LEVEL_KEYS.map(k => `<button class="lv-btn" type="button" data-${attr}="${k}" style="--rc:${LEVELS[k].color}" aria-pressed="${cur === k}"><i>${LEVEL_KEYS.map((_, i) => `<u${i <= LEVEL_KEYS.indexOf(k) ? ' class="on"' : ''}></u>`).join('')}</i><b>${LEVELS[k].name}</b><small>${LEVELS[k].short}</small></button>`).join('');
+/** What's wise today: your health limits, age and the last Impossible session can lower a level. */
+function levelLimits(sore) {
+  const last = getChecks().filter(c => c.level === 'impossible' && c.t).pop();
+  return { cap: rpeCap(), age: num(profile.body?.age), hours: last ? (Date.now() - last.t) / 36e5 : Infinity, sore };
+}
+const COOK = [
+  { id: 'sore', text: 'How sore are your muscles right now?', options: [['no', 'Not sore'], ['bit', 'A bit'], ['very', 'Very sore']] },
+  { id: 'energy', text: 'How much energy do you have today?', options: [['low', 'Low'], ['ok', 'Normal'], ['high', 'Lots']] },
+];
+/** Turn a plain session into the chosen level, using what you just answered and how past sessions felt. */
+function useLevel(w, want, minutes, ans = {}) {
+  const a = allowed(want, levelLimits(ans.sore)), last = getChecks().slice(-1)[0];
+  if (last && ans.sore && !last.after && Date.now() - last.t < 4 * 864e5) { last.after = ans.sore; saveCheck(last); }
+  w.exercises.forEach(ex => { if (/jumping jack/i.test(ex.name) && !safeFor({ n: ex.name })) Object.assign(ex, { name: 'Marching Warm-Up', coaching_cue: 'March in place and breathe.' }); });
+  applyLevel(w, a.key, { baseline: profile.baseline, cal: calibration(), minutes, estimate: estimateMinutes, fewer: ans.energy === 'low' });
+  w.levelWhy = a.why || (ans.energy === 'low' ? `One set fewer each, because your energy is low. ${LEVELS[a.key].desc}` : '');
+  const days = getEvents().filter(e => e.done && e.date).map(e => daysBetween(e.date, localDate())).filter(d => d >= 0);
+  w.session_title = w.session_title.replace(/ · (Light|Moderate|Heavy)$/, ` · ${LEVELS[a.key].name}`);
+  w.sore = soreness(w, { known: getStats().lastW, daysOff: days.length ? Math.min(...days) : 14, cal: soreCal() });
+  return w;
+}
 
 function renderQuick() {
   $('#q-groups').innerHTML = GROUP_OPTS.map(([k, label, icon]) =>
     `<button class="chip-opt" data-qg="${k}" aria-pressed="${q.groups.has(k)}">${ico(icon)}${label}</button>`).join('');
   $('#q-dur').value = q.dur;
   $('#q-dur-val').textContent = `${q.dur} min`;
-  $('#q-rpe').innerHTML = [6, 7, 8, 9, 10].map(r =>
-    `<button class="rpe-btn" data-qr="${r}" style="--rc:${RPE_INFO[r][2]}" aria-pressed="${q.rpe === r}"><b>${r}</b><small>${RPE_INFO[r][0].toUpperCase()}</small></button>`).join('');
-  $('#q-rpe-desc').textContent = `RPE ${q.rpe} · ${RPE_INFO[q.rpe][1]}`;
+  $('#q-rpe').innerHTML = levelRow('qr', q.level);
+  $('#q-rpe-desc').textContent = LEVELS[q.level].desc;
 }
 
 function bindQuick() {
@@ -2963,17 +3006,17 @@ function bindQuick() {
     renderQuick();
   });
   $('#q-dur').addEventListener('input', e => { q.dur = +e.target.value; $('#q-dur-val').textContent = `${q.dur} min`; });
-  $('#q-rpe').addEventListener('click', e => { const b = e.target.closest('[data-qr]'); if (b) { q.rpe = +b.dataset.qr; renderQuick(); } });
+  $('#q-rpe').addEventListener('click', e => { const b = e.target.closest('[data-qr]'); if (b) { q.level = b.dataset.qr; renderQuick(); } });
   $('#btn-q-gen').addEventListener('click', () => {
     const picked = GROUP_OPTS.filter(g => q.groups.has(g[0]));
     const labels = picked.map(g => g[1]).join(' + ');
     const words = picked.map(g => g[3]).join(' ');
     const category = picked.length === 1 ? picked[0][0] : (q.groups.has('push') && q.groups.has('pull') && picked.length === 2 ? 'upper' : null);
     generateSession({
-      aiPrompt: `Target: ${labels}. Duration: ${q.dur} minutes. Intensity: RPE ${q.rpe} (${RPE_INFO[q.rpe][1]}).`,
+      aiPrompt: `Target: ${labels}. Duration: ${q.dur} minutes. Intensity: RPE 8 (2 reps in reserve).`,
       rulePrompt: `${words} ${q.dur} minutes`,
-      ruleOpts: { rpe: q.rpe },
-      category, rpe: q.rpe,
+      ruleOpts: { rpe: 8 },
+      category, rpe: 8, level: q.level, minutes: q.dur,
       statusEl: $('#q-status'), btn: $('#btn-q-gen'),
     });
   });
@@ -3011,7 +3054,7 @@ const SP_STYLE = {
   skill:     ['Skill', 'Hard progressions, low reps, full rest'],
   power:     ['Power', 'Explosive, few reps, long rests'],
 };
-const sp = { must: [], targets: new Set(), avoid: new Set(), equip: null, style: 'auto', dur: 45, rpe: 8 };
+const sp = { must: [], targets: new Set(), avoid: new Set(), equip: null, style: 'auto', dur: 45, rpe: 8, level: 'inter' };
 
 function renderSpecific() {
   if (!sp.equip) sp.equip = new Set(profile.equipment.filter(e => e !== 'other'));
@@ -3023,8 +3066,8 @@ function renderSpecific() {
   $('#sp-style').innerHTML = Object.entries(SP_STYLE).map(([k, [l]]) => `<button class="chip-opt" data-sps="${k}" aria-pressed="${sp.style === k}">${l}</button>`).join('');
   $('#sp-style-desc').textContent = SP_STYLE[sp.style][1];
   $('#sp-dur').value = sp.dur; $('#sp-dur-val').textContent = `${sp.dur} min`;
-  $('#sp-rpe').innerHTML = [6, 7, 8, 9, 10].map(r => `<button class="rpe-btn" data-spr="${r}" style="--rc:${RPE_INFO[r][2]}" aria-pressed="${sp.rpe === r}"><b>${r}</b><small>${RPE_INFO[r][0].toUpperCase()}</small></button>`).join('');
-  $('#sp-rpe-desc').textContent = `RPE ${sp.rpe} · ${RPE_INFO[sp.rpe][1]}`;
+  $('#sp-rpe').innerHTML = levelRow('spr', sp.level);
+  $('#sp-rpe-desc').textContent = LEVELS[sp.level].desc;
 }
 
 /** Rule-based builder for "Build it your way": keeps every choice the user made, fills the gaps sensibly. */
@@ -3347,7 +3390,7 @@ function bindSpecific() {
     else if (d.spa) flip(sp.avoid, d.spa);
     else if (d.spe) flip(sp.equip, d.spe);
     else if (d.sps) sp.style = d.sps;
-    else if (d.spr) sp.rpe = +d.spr;
+    else if (d.spr) sp.level = d.spr;
     renderSpecific();
   });
   $('#sp-dur').addEventListener('input', e => { sp.dur = +e.target.value; $('#sp-dur-val').textContent = `${sp.dur} min`; });
@@ -3359,12 +3402,12 @@ function bindSpecific() {
       sp.avoid.size && `Avoid: ${SP_AVOID.filter(([k]) => sp.avoid.has(k)).map(t => t[1].toLowerCase()).join(', ')}.`,
       `Equipment available today: ${[...sp.equip].map(name).join(', ') || 'bodyweight only'}.`,
       `Style: ${SP_STYLE[sp.style][0]} (${SP_STYLE[sp.style][1]}).`,
-      `Duration: ${sp.dur} minutes. Intensity: RPE ${sp.rpe} (${RPE_INFO[sp.rpe][1]}).`,
+      `Duration: ${sp.dur} minutes. Intensity: RPE 8 (2 reps in reserve).`,
       $('#sp-notes').value.trim() && `Also: ${$('#sp-notes').value.trim()}`,
       'Fill in everything not specified to suit the athlete.',
     ].filter(Boolean).join(' ');
     generateSession({
-      aiPrompt: parts, ruleBuild: specificBuild, rpe: sp.rpe, category: null,
+      aiPrompt: parts, ruleBuild: specificBuild, rpe: 8, level: sp.level, minutes: sp.dur, category: null,
       statusEl: $('#sp-status'), btn: $('#btn-sp-gen'),
     });
   });
@@ -3416,7 +3459,9 @@ function bindCustom() {
       const added = gs.map(g => addLifeGoal(g)).filter(Boolean);
       if (added.length) setTimeout(() => toast(`${spec.goals.length ? 'Goal' : 'Something to work towards'} added to your calendar: ${added[0].title}`, 4200), 900);
     };
-    generateSession({ aiPrompt: text + hint, post, ruleBuild: () => specificBuild(spec), category: null, rpe: rpe || spec.rpe, statusEl: $('#c-status'), btn: $('#btn-c-gen') });
+    const lv = rpe ? null : /\bimpossible\b|(beyond|past) (my )?(failure|limits?)/i.test(text) ? 'impossible' : /\b(brutal|destroy|all out|sore)\b|\b(level|very|really|super) hard\b|\bhard (session|workout|level)\b/i.test(text) ? 'hard'
+      : /\b(to|till|until) failure\b/i.test(text) ? 'inter' : /\b(easy|gentle|light) (session|workout|day|level)\b|\b(make it|keep it|something) (easy|light|gentle)\b/i.test(text) ? 'easy' : null;
+    generateSession({ aiPrompt: text + hint, post, ruleBuild: () => specificBuild(spec), category: null, rpe: rpe || (lv ? 8 : spec.rpe), level: lv, minutes: spec.dur, statusEl: $('#c-status'), btn: $('#btn-c-gen') });
   });
 }
 
@@ -3444,7 +3489,9 @@ const LOAD = {
   light:    { words: 'easy', rpe: 7, label: 'Light' },
 };
 
-const wb = { days: new Set([0, 2, 4]), goal: 'muscle', draft: { id: null, name: '', days: [[], [], [], [], [], [], []] } };
+/** Heavy days use the level you picked, the others step down. Impossible comes once a week at most. */
+const dayLevel = (load, firstHeavy) => (load === 'light' ? 'easy' : load === 'heavy' ? (wb.level === 'impossible' && !firstHeavy ? 'hard' : wb.level) : wb.level === 'impossible' ? 'inter' : below(wb.level));
+const wb = { days: new Set([0, 2, 4]), goal: 'muscle', level: 'inter', draft: { id: null, name: '', days: [[], [], [], [], [], [], []] } };
 
 function planSplit(n, split) {
   if (split === 'auto') split = n <= 3 ? 'full' : n === 4 ? 'ul' : 'ppl';
@@ -3519,11 +3566,13 @@ function renderWeekBuilder() {
   $$('#wb-goals [data-goal]').forEach(b => b.classList.toggle('active', b.dataset.goal === wb.goal));
   const n = wb.days.size;
   $('#wb-count').textContent = `${n} / 7`;
+  $('#wb-level').innerHTML = levelRow('wbl', wb.level); $('#wb-level-desc').textContent = 'For your heaviest day. Other days are lighter.';
+  let heavy = 0;
   $('#wb-days-hint').textContent = n ? `${n} training day${n === 1 ? '' : 's'} · ${7 - n} recovery day${7 - n === 1 ? '' : 's'}` : 'Pick at least one day.';
   $('#wb-preview').innerHTML = n ? weekPlan().map(p => `<div class="pz-row">
       <span class="d">${DAYS_SHORT[weekdayIdx(p.date)]}</span>
       <span>${p.type === 'train' ? esc(p.part.label) : p.type === 'recovery' ? 'Active recovery' : 'Rest'}</span>
-      <span class="k pz-${p.type === 'train' ? p.load : 'recovery'}">${p.type === 'train' ? `${LOAD[p.load].label.toUpperCase()} · RPE ${LOAD[p.load].rpe}` : p.type === 'recovery' ? 'RPE 4' : 'OFF'}</span>
+      <span class="k pz-${p.type === 'train' ? p.load : 'recovery'}">${p.type === 'train' ? LEVELS[dayLevel(p.load, p.load === 'heavy' && !heavy++)].name.toUpperCase() : p.type === 'recovery' ? 'GENTLE' : 'OFF'}</span>
     </div>`).join('') : '';
   updateWeekBuilderAI();
   renderDraft();
@@ -3547,12 +3596,15 @@ async function buildWeek() {
   const useAI = $('#wb-ai').checked && ai.state === 'ready';
   const plan = weekPlan();
   const btn = $('#btn-wb-build');
-  btn.disabled = true;
+  if (ai.busy) return;
+  btn.disabled = true; ai.busy = true;
+  const mk = making('week'); let heavy = 0;
+  try {
   const days = [[], [], [], [], [], [], []];
   let made = 0;
   for (const day of plan) {
     if (day.type === 'rest') continue;
-    $('#wb-status').textContent = `Writing ${DAYS_SHORT[weekdayIdx(day.date)]}…`;
+    mk.say(`Writing ${DAYS_LONG[weekdayIdx(day.date)]}`);
     await new Promise(r => setTimeout(r, 25));
     let w = null;
     if (day.type === 'recovery') {
@@ -3566,18 +3618,22 @@ async function buildWeek() {
         catch (e) { console.warn(e); }
       }
       if (!w) w = quickBuild(`${day.part.quick} ${L.words} ${minutes} minutes`, profile, { rpe: L.rpe });
-      w.exercises.forEach(ex => { if (!/warm-up/i.test(ex.name)) ex.difficulty_rpe = L.rpe; });
-      w.session_title = `${day.part.label} · ${L.label}`;
+      w.exercises.forEach(ex => { if (!/warm-up/i.test(ex.name)) ex.difficulty_rpe = 8; });
+      const lv = allowed(dayLevel(day.load, day.load === 'heavy' && !heavy++), { ...levelLimits(), hours: Infinity });
+      applyLevel(w, lv.key, { baseline: profile.baseline, cal: calibration(), minutes, estimate: estimateMinutes }); w.levelWhy = lv.why; w.sore = soreness(w, { known: getStats().lastW, cal: soreCal() });
+      w.session_title = `${day.part.label} · ${LEVELS[lv.key].name}`;
       w.category = day.part.cat;
     }
     days[weekdayIdx(day.date)] = [{ sid: upsertSession(w, 'routine'), start: startMin }];
     made++;
   }
+  await mk.done();
   wb.draft.days = days;
-  btn.disabled = false;
   $('#wb-status').textContent = `${made} sessions written and saved in Session. Change any day below, then save the routine.`;
   renderDraft();
   $('#wb-rows').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (e) { console.error('Week build failed', e); toast("Couldn't build that week. Please try again."); }
+  finally { mk.close(); btn.disabled = false; ai.busy = false; }
 }
 
 function bindWeekBuilder() {
@@ -3589,6 +3645,7 @@ function bindWeekBuilder() {
     renderWeekBuilder();
   });
   $('#wb-goals').addEventListener('click', e => { const b = e.target.closest('[data-goal]'); if (b) { wb.goal = b.dataset.goal; renderWeekBuilder(); } });
+  $('#wb-level').addEventListener('click', e => { const b = e.target.closest('[data-wbl]'); if (b) { wb.level = b.dataset.wbl; renderWeekBuilder(); } });
   $('#wb-split').addEventListener('change', renderWeekBuilder);
   $('#wb-recovery').addEventListener('change', renderWeekBuilder);
   $('#wb-ai').addEventListener('change', e => { e.target.dataset.touched = '1'; });
@@ -3927,10 +3984,15 @@ const AVOID = {
   wheelchair: { re: /squat|lunge|deadlift|rdl|step|jump|calf|bridge|thrust|run|march|plank|burpee|jack|mountain|skater|high knees|swing|carry|good morning/i, tags: ['lower', 'cardio'] },
   arms: { re: /push-?up|plank|dip|hang|carry|pull-?up|chin-?up|press|row|curl|burpee|mountain|bear/i, tags: ['upper'] },
   heart: { re: /burpee|sprint|jump|thruster|tuck|max/i, rpe: 6 },
+  wrist: { re: /push-?up|plank|handstand|bear crawl|burpee|climber|curl|\bclean\b|snatch|front squat|dip/i },
+  // stricter lists for something that hurt this week
+  sore_knee: { re: /squat|lunge|leg press|leg ext|step|jump|jack|\brun|sprint|burpee|skater|high knees|box|wall sit|pistol|thruster|climber|wall ball|cossack|hop|skip|clean|snatch/i },
+  sore_back: { re: /deadlift|rdl|good morning|bent|row\b(?!.*(seated|chest))|sit-?up|crunch|russian|twist|superman|v-?up|toes to bar|burpee|swing|clean|snatch|back squat|front squat|goblet|carry|leg raise|hyper|chop/i },
+  sore_shoulder: { re: /overhead|press|push-?up|pike|handstand|dip|upright|pull-?up|chin-?up|snatch|raise|fly|thruster|burpee|plank|hang|bear|jack/i },
   pregnant: { re: /crunch|sit-?up|v-?up|russian twist|jump|burpee|deadlift|leg raise|hollow|toes to bar|flutter/i, rpe: 6 },
 };
 
-const activeConditions = () => (profile.body?.conditions || []).filter(c => AVOID[c]);
+const activeConditions = () => [...new Set([...(profile.body?.conditions || []), ...painNow().map(x => (AVOID['sore_' + x] ? 'sore_' + x : x))])].filter(c => AVOID[c]);   // your profile, plus anything that hurt this week
 /** True when an exercise suits the athlete's physical conditions. */
 function safeFor(item) {
   const name = item.n || item.name || '';
@@ -4451,8 +4513,8 @@ function renderLab() {
   if ($('#lab-goals')) $('#lab-goals').innerHTML = Object.entries(COACH_GOALS).map(([k, g]) =>
     `<button class="chip-opt" data-labgoal="${k}" aria-pressed="${k === profile.goal}">${esc(g.label)}</button>`).join('');
   $$('[data-labtab]').forEach(b => b.classList.toggle('active', b.dataset.labtab === lab.tab));
-  ['fuel', 'recover', 'moves', 'chat'].forEach(t => { $('#lab-' + t).hidden = t !== lab.tab; });
-  ({ fuel: renderFuel, recover: renderRecover, moves: renderMoves, chat: renderChat })[lab.tab]();
+  ['fuel', 'recover', 'moves', 'posture', 'chat'].forEach(t => { $('#lab-' + t).hidden = t !== lab.tab; });
+  ({ fuel: renderFuel, recover: renderRecover, moves: renderMoves, posture: renderPosture, chat: renderChat })[lab.tab]();
 }
 
 function renderFuel() {
@@ -4563,7 +4625,7 @@ async function askCoach(q) {
   q = q.trim(); if (!q || lab.busy) return;
   const log = getChat(); log.push({ role: 'user', content: q }); saveChat(log); renderChat();
   $('#chat-input').value = '';
-  const bubble = document.createElement('div'); bubble.className = 'msg coach typing'; bubble.textContent = 'Thinking…';
+  const bubble = document.createElement('div'); bubble.className = 'msg coach typing'; bubble.innerHTML = `${coachScene}<span>Thinking about it</span>`;
   $('#chat-log').append(bubble); $('#chat-log').scrollTop = 1e9;
   lab.busy = true;
   let answer = '';
@@ -4635,7 +4697,7 @@ async function sendPhoto(file) {
   let pic;
   try { pic = await readPhoto(file); } catch (e) { toast(e.message); return; }
   log.push({ role: 'user', content: mode === 'equipment' ? 'Here is my gym equipment.' : 'What is in this meal?', img: pic.thumb }); saveChat(log); renderChat();
-  const bubble = document.createElement('div'); bubble.className = 'msg coach typing'; bubble.textContent = mode === 'equipment' ? 'Looking at your equipment…' : 'Working out what\'s on your plate…';
+  const bubble = document.createElement('div'); bubble.className = 'msg coach typing'; bubble.hidden = true; const mk = making('photo'); mk.say(mode === 'equipment' ? 'Looking for your equipment' : 'Working out what is on your plate');
   $('#chat-log').append(bubble); $('#chat-log').scrollTop = 1e9;
   lab.busy = true;
   let reply;
@@ -4645,6 +4707,7 @@ async function sendPhoto(file) {
   } catch (e) {
     reply = { role: 'assistant', content: PHOTO_ERR[e.message] || PHOTO_ERR.failed };
   }
+  await mk.done(); mk.close();
   lab.busy = false;
   log.push(reply); saveChat(log); renderChat();
 }
@@ -4712,6 +4775,8 @@ async function takePhotos(files) {
   if (have.busy) { toast('Still reading the last photos'); return; }
   const mode = have.mode, run = ++have.run, errs = []; let notes = '';
   have.busy = true; have.note = '';
+  const mk = making('photo'); mk.say(mode === 'equipment' ? 'Looking for your gear' : 'Looking for food');
+  try {
   const label = new Map(EQUIPMENT);
   for (const f of list) {
     let pic; try { pic = await readPhoto(f); } catch { errs.push('failed'); continue; }
@@ -4732,6 +4797,8 @@ async function takePhotos(files) {
     } catch (e) { if (run !== have.run) return; errs.push(e.message); shot.state = 'bad'; if (e.message !== 'failed') { renderHave(); break; } }
     renderHave();
   }
+  await mk.done();
+  } finally { mk.close(); }
   have.busy = false;
   have.note = errs.length ? (PHOTO_ERR[errs[errs.length - 1]] || PHOTO_ERR.failed) : have.items.length ? '' : notes || (mode === 'equipment' ? "I couldn't spot any gear in that photo. Try a wider shot." : "I couldn't spot any food in that photo. Try a closer shot.");
   renderHave();
@@ -4788,7 +4855,69 @@ function chatAction(i) {
   m.act.done = true; saveChat(log); renderChat(); if (typeof renderFuel === 'function') renderFuel();
 }
 
+/* ---- Posture: a photo is measured on this phone and never sent anywhere ---- */
+const pos = { side: null, front: null, result: null, msg: '' };
+function renderPosture() {
+  const slot = (v, t, sub) => `<button class="pos-slot${pos[v] ? ' has' : ''}" type="button" data-pos="${v}">${pos[v] ? `<img src="${pos[v].thumb}" alt="Your ${v} photo">` : `<svg viewBox="0 0 60 96" aria-hidden="true">${v === 'side'
+    ? '<circle cx="31" cy="13" r="8"/><path d="M29 24q-7 14-1 27t-1 35M28 32q5 10 3 20" />' : '<circle cx="30" cy="13" r="8"/><path d="M18 28h24M30 24v28M18 28l-4 24M42 28l4 24M24 52h12M24 52v34M36 52v34"/>'}</svg>`}<b>${t}</b><small>${pos[v] ? 'Tap to change' : sub}</small></button>`;
+  const r = pos.result, h = posture.history(), prev = h.length > 1 ? h[h.length - 2].score : null;
+  $('#pos-slots').innerHTML = slot('side', 'From the side', 'Take or add a photo') + slot('front', 'From the front', 'Optional');
+  $('#pos-msg').hidden = !pos.msg; $('#pos-msg').textContent = pos.msg;
+  $('#pos-go').disabled = !(pos.side || pos.front);
+  $('#pos-last').textContent = !r && h.length ? `Last score: ${h[h.length - 1].score}` : '';
+  $('#pos-out').hidden = !r; if (!r) return;
+  $('#pos-out').innerHTML = `<div class="card pos-res"><div class="pos-score" style="--p:${r.score}"><b class="num">${r.score}</b><small>of 100</small></div><div><h2>${esc(r.word)}</h2><p>${r.good ? 'Good posture. Nothing to improve.' : `${r.bad.length} thing${r.bad.length > 1 ? 's' : ''} to work on.`}${prev != null && prev !== r.score ? ` ${r.score > prev ? 'Up' : 'Down'} ${Math.abs(r.score - prev)} since last time.` : ''}</p></div></div>
+    <div class="card"><div class="pos-pics">${r.pics.map(p => `<img src="${p}" alt="Your photo with your joints and a straight line drawn on it">`).join('')}</div><ul class="pos-list">${r.items.map(x => `<li class="g${x.grade}"><b>${esc(x.label)}</b><span>${esc(x.grade ? x.bad : x.good)}</span></li>`).join('')}</ul></div>
+    ${r.good ? '' : `<div class="card"><div class="card-head"><h2>Exercises for you</h2><span class="label">3 to 4 days a week</span></div><ul class="pos-ex">${r.plan.map(x => `<li><b>${esc(x.name)}</b><span>${x.sets} × ${x.work_type === 'timed' ? `${x.work_value}s` : x.work_value}</span><small>${esc(x.coaching_cue)}</small></li>`).join('')}</ul>
+      <button class="btn btn-go btn-block" id="pos-start" type="button"><svg class="ic"><use href="#g-play"/></svg><span>Start this session</span></button><p class="hint">Check again in about 4 weeks, with the same distance and light.</p></div>`}
+    <p class="hint">This is an estimate from a photo, not a medical check. If you have pain, numbness or a clear difference between your sides, see a doctor or physiotherapist.</p>`;
+}
+async function checkPosture() {
+  if (lab.busy || !(pos.side || pos.front)) return;
+  lab.busy = true; pos.msg = ''; pos.result = null;
+  const mk = making('posture');
+  try {
+    const got = [], pics = [];
+    for (const v of ['side', 'front']) if (pos[v]) { const b = await posture.findBody(pos[v].file, t => mk.say(t)), m = posture.measure(b.pts, v, num(profile.body?.heightCm) || 0); got.push(m); pics.push(posture.paint(b, m)); }
+    const r = posture.rate(got); r.pics = pics; r.plan = posture.plan(r.bad, n => safeFor({ n }) && (n !== 'Band Pull-Apart' || profile.equipment.includes('bands')));
+    await mk.done(); posture.remember(r); pos.result = r;
+  } catch (e) { if (!posture.WHY[e.message]) console.error('Posture check failed', e); pos.msg = posture.WHY[e.message] || "That didn't work. Try another photo."; }
+  finally { mk.close(); lab.busy = false; renderPosture(); }
+  if (pos.result) $('#pos-out').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function bindPosture() {
+  let want = 'side';
+  $('#pos-slots').addEventListener('click', e => { const b = e.target.closest('[data-pos]'); if (!b || lab.busy) return; want = b.dataset.pos; const f = $('#pos-file'); f.value = ''; f.click(); });
+  $('#pos-file').addEventListener('change', async e => {
+    const file = e.target.files[0]; if (!file) return;
+    try { pos[want] = { file, thumb: (await readPhoto(file)).thumb }; pos.msg = ''; pos.result = null; } catch { pos.msg = posture.WHY.open; }
+    renderPosture();
+  });
+  $('#pos-go').addEventListener('click', checkPosture);
+  $('#pos-out').addEventListener('click', e => {
+    if (!e.target.closest('#pos-start') || !pos.result) return;
+    const w = normalizeWorkout({ session_title: 'Posture Session', exercises: pos.result.plan.map(x => ({ ...x })) }); w.category = 'mobility';
+    startWorkout(w, upsertSession(w, 'custom'));
+  });
+}
+
+/* ---- After a session: how it really felt. Shapes the next sessions. ---- */
+let check = null;
+function renderCheck(w) {
+  if (w) check = { t: Date.now(), level: w.level || null, name: w.session_title };
+  const c = check, row = (k, list) => `<div class="chips chips-pick">${list.map(([v, l]) => `<button class="chip-opt" type="button" data-ck="${k}" data-v="${v}" aria-pressed="${c[k] === v}">${l}</button>`).join('')}</div>`;
+  const part = { knee: 'knees', back: 'back', shoulder: 'shoulders', wrist: 'wrists and elbows' }[c.pain];
+  const next = !c.effort ? '' : c.effort === 'short' ? 'Next time will be a little easier.' : c.effort === 'none' || (c.level === 'easy' && c.effort === 'few') ? 'Good. The level fits you.' : 'Next time will ask for more.';
+  $('#rw-check').innerHTML = `<h2>How did it go?</h2><p class="ck-q">How many good reps did you have left at the end?</p>${row('effort', [['lots', 'A lot'], ['few', 'A few'], ['none', 'None'], ['short', "Couldn't finish"]])}${next ? `<p class="ck-note">${next}</p>` : ''}
+    <p class="ck-q">Did anything hurt? Normal muscle burn doesn't count.</p>${row('pain', [['no', 'No'], ['knee', 'Knee'], ['back', 'Back'], ['shoulder', 'Shoulder'], ['wrist', 'Wrist or elbow'], ['heart', 'Chest pain or dizzy']])}
+    ${c.pain === 'heart' ? "<p class=\"ck-stop\" role=\"alert\"><b>Stop exercising and get help now.</b> Chest pain, fainting or trouble breathing can be an emergency. Call your local emergency number. Agōn will keep every session Easy for a week. Don't train again until a doctor says it's safe.</p>"
+      : part ? `<p class="ck-note">Agōn will leave out exercises that load your ${part} for 7 days. See a doctor or physiotherapist if the pain is sharp, there is swelling, or it doesn't get better.</p>` : ''}
+    ${c.level === 'hard' || c.level === 'impossible' ? `<p class="hint">${AFTER_HARD}</p>` : ''}`;
+}
+const bindCheck = () => $('#rw-check').addEventListener('click', e => { const b = e.target.closest('[data-ck]'); if (!b || !check) return; check[b.dataset.ck] = b.dataset.v; saveCheck(check); renderCheck(); });
+
 function bindLab() {
+  bindPosture(); bindCheck();
   bindHave();
   if ($('#lab-goals')) $('#lab-goals').addEventListener('click', e => { const b = e.target.closest('[data-labgoal]'); if (!b) return; profile.goal = b.dataset.labgoal; saveProfile(); renderLab(); });
   $$('[data-labtab]').forEach(b => b.addEventListener('click', () => { lab.tab = b.dataset.labtab; renderLab(); }));
@@ -5432,7 +5561,7 @@ function registerSW() {
 /** Is the user in the middle of something a reload would throw away? */
 function inTheMiddle() {
   const a = document.activeElement, shown = q => $$(q).some(e => e.offsetParent !== null || getComputedStyle(e).position === 'fixed' && !e.hidden && getComputedStyle(e).display !== 'none');
-  return player.running || ai.busy || ai.state === 'loading' || lab.busy || have.busy || have.items.length > 0 || studioOpen || /^create/.test(currentView) || !!cal.zoom || !!cal.editId
+  return makingNow() || !!pos.side || !!pos.front || player.running || ai.busy || ai.state === 'loading' || lab.busy || have.busy || have.items.length > 0 || studioOpen || /^create/.test(currentView) || !!cal.zoom || !!cal.editId
     || !!$('.sheet.open') || document.documentElement.classList.contains('life-open') || !$('#reward').hidden
     || !!(a && a.matches('input:not([type=checkbox]), textarea, select, [contenteditable]')) || shown('.ail-modal, .sx-modal, #onboard, #auth-gate, #alarm-screen');
 }

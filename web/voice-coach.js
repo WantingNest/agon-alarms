@@ -454,12 +454,12 @@ const packs = new Map();     // pack → Promise<{ index, bytes }>
 const decoded = new Map();   // pack|phrase → AudioBuffer
 const extra = new Map();     // exercise names that aren't in the pack, spoken by the same voice
 /** Get names the pack doesn't have, in this coach's own voice; kept on the phone for offline use. Never another voice. */
-export async function fetchNames(c, names, api) {
+export async function fetchNames(c, names, api, whole = false) {
   if (!ctx || !api) return;
   const voice = (PACKS[c.pack] || {}).voice; if (!voice) return;
   let store = null; try { store = await caches.open('agon-voices-app'); } catch { /* private mode: this session only */ }
-  for (const n of [...new Set(names)].filter(x => !exactClip(x)).slice(0, 14)) {
-    const text = P.name(c, spokenName(n)), key = c.pack + '|' + text; if (extra.has(key) || text.length > 200) continue;
+  for (const n of [...new Set(names)].filter(x => whole || !exactClip(x)).slice(0, 14)) {
+    const text = whole ? n : P.name(c, spokenName(n)), key = c.pack + '|' + text; if (extra.has(key) || text.length > 200) continue;
     const url = `${api}/speak?voice=${voice}&text=${encodeURIComponent(text)}`;
     try {
       let res = store && await store.match(url);
@@ -468,6 +468,9 @@ export async function fetchNames(c, names, api) {
     } catch { /* the coach skips the name; it's on the screen */ }
   }
 }
+/** Full sentences (safety reminders) in this coach's own voice, so they're ready when needed. */
+export const fetchLines = (c, lines, api) => fetchNames(c, lines, api, true);
+export const lineReady = (c, text) => extra.has(c.pack + '|' + text);
 /** Same loudness as the recorded packs. */
 function level(buf) {
   const d = buf.getChannelData(0), w = 240, e = []; for (let i = 0; i + w <= d.length; i += w) { let q = 0; for (let k = 0; k < w; k++) q += d[i + k] ** 2; e.push(q / w); }

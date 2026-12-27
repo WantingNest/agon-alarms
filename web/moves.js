@@ -290,7 +290,7 @@ export const MOVES = {
   crossarm: M(({ br }) => ST({ hL: [-0.26, 1.42, 0.27], eL: [0.6, -0.4, 1], hR: [0.12, 1.42, 0.38 + 0.003 * br], eR: [-1, -0.6, 0.2] }), 0.2, 'delts'),
   tristretch: M(({ br }) => ST({ hL: [0.05, 1.42, -0.16], eL: [0.25, 1, 0.1], hR: [0.16, 1.78 + 0.003 * br, 0], eR: [-0.6, 0.6, 0.2] }), 0.25, 'triceps'),
   seattwist: M(({ br, v }) => ({ pel: [0, 0.1, 0], tilt: -0.05, spine: [0, 0.45, 0], chest: [0, 0.4 + 0.01 * br, 0], neck: [0, 0.3, 0], fL: [0.1, 0.09, 0.85], fR: [0.24, 0.07, 0.32], kL: [0, 1, 0], kR: [-0.1, 1, 0.3], toe: -1.1, hR: [0.24, 0.42, 0.24], eR: [0, 0.3, 1], hL: [0.24, 0.05, -0.3], eL: [0.3, 0, -1] }), 0.7, 'obliques', { floor: 1 }),
-  necktilt: M(({ s, v }) => ST({ neck: v === 'chin' ? [0.45 * s, 0, 0] : [0, 0, 0.45 * s] }), 0.2, 'traps', { cyc: 5 }),
+  necktilt: M(({ s, v }) => ST({ neck: v === 'tuck' ? [0.2 * s, 0, 0] : v === 'chin' ? [0.45 * s, 0, 0] : [0, 0, 0.45 * s] }), 0.2, 'traps', { cyc: 5 }),
   calfwall: M(({ br }) => ({ pel: [0, 0.86, 0.05], tilt: 0.42, fL: [0.1, 0.07, 0.34], fR: [-0.1, 0.07, -0.45], kL: [0, 0.2, 1], kR: [0, 0.2, 1], ty: 0, hL: [0.2, 1.36, 0.76 + 0.003 * br], eL: [0.4, -1, -0.2] }), SIDE, 'calves', { props: () => [box([0, 1.0, 0.84], [1.1, 2.0, 0.06], 'wall')] }),
   hipcircle: M(({ p }) => { const a = p * 2 * PI; return ST({ pel: [0.07 * cos(a), 0.94, 0.07 * sin(a)], hL: [0.2, 1.02, 0.02], eL: [1, 0, -0.4], fL: [0.17, 0.07, 0] }); }, FRONT, 'glutes', { cyc: 2.4 }),
   legswing: M(c => sides(c, ST({ pel: [0.03, 0.965, 0], fR: [-0.1, 0.18 + 0.2 * abs(c.s), 0.62 * c.s], kR: [0, 0.2, 1], loose: 0, hL: [0.42, 1.2, 0.1] })), SIDE, 'hams glutes', { cyc: 1.8 }),
@@ -399,6 +399,8 @@ const FIX = { 'devil press': 'burpee', 'man maker': 'burpee', 'man makers': 'bur
   'chair squat': 'bsquat:box', 'narrow stance squats': 'bsquat', 'kneeling jump squat': 'jumpsquat', 'suspended push up': 'pushup', 'barbell shrug behind the back': 'shrug:back', 'smith machine behind the back shrug': 'shrug:back', 'front leg raises': 'legswing', 'spell caster': 'twiststand', 'car drivers': 'frontraise', 'yoke walk': 'walk:yoke|barbell', 'crunch hands overhead': 'crunch2:reach', 'crunch legs on exercise ball': 'crunch2:legsup', 'double kettlebell windmill': 'windmill', 'floor glute ham raise': 'nordic', 'one arm overhead kettlebell squats': 'bsquat:ohead', 'windmills': 'toetap', 'standing pelvic tilt': 'hipcircle', 'cable seated lateral raise': 'raise:seated', 'lying supine dumbbell curl': 'curl2:incline', 'lunge sprint': 'splitjump', 'scapular pull up': 'hang2', 'overhead triceps': 'tristretch', 'rear leg raises': 'hipabd:back', 'side leg raises': 'hipabd', 'mountain climber': 'climber2', 'worlds greatest stretch': 'greatest', 'thoracic rotation': 'greatest', 'step out burpee': 'burpee' };
 const rule = n => {
   const f = FIX[n.trim()]; if (f) return f;
+  if (/chin\b.*\btucks?\b|neck retraction/.test(n) && !/knee|roll/.test(n)) return 'necktilt:tuck';
+  if (/\bneck\b.*\b(stretch|tilt)|side neck/.test(n)) return 'necktilt';
   const hit = list => { const r = list.find(x => x[0].test(n)); return r && r[1]; };
   return (/stretch|\bsmr\b|foam roll/.test(n) && hit(R.slice(STRETCH_AT))) || hit(R);
 };

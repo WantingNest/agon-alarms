@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=2">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/agon-icon-180.png">
   <link rel="apple-touch-icon-precomposed" sizes="180x180" href="icons/agon-icon-180.png">
-  <link rel="preload" href="style.css?v=211" as="style">
+  <link rel="preload" href="style.css?v=212" as="style">
   <link rel="preload" href="fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/GeistMono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="modulepreload" href="vendor/three.module.min.js">
@@ -75,7 +75,7 @@
   @media (prefers-reduced-motion: reduce) { #boot *, #boot *::before, #boot *::after { animation: none !important; } #boot .bl-scan { display: none; } }
   </style>
   <noscript><style>#boot { display: none; }</style></noscript>
-  <script type="module" src="app.js?v=211"></script>
+  <script type="module" src="app.js?v=212"></script>
 </head>
 <body>
 <!-- LOADING SCREEN: the Agōn logo is forged from its own blueprint as the app downloads. window.__boot is fed by app.js and avatar.js. -->
@@ -236,7 +236,7 @@
   };
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=211">
+<link rel="stylesheet" href="style.css?v=212">
 
 <!-- ICON SPRITE: two-tone line icons (i-*) and UI glyphs (g-*) -->
 <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
@@ -438,8 +438,9 @@
       <div class="range-scale num"><span>15</span><span>30</span><span>45</span><span>60</span><span>75</span><span>90</span></div>
     </div>
     <div class="card">
-      <div class="card-head"><h2>Intensity</h2><span class="label" id="q-rpe-desc"></span></div>
-      <div class="rpe-row" id="q-rpe"></div>
+      <div class="card-head"><h2>Intensity</h2></div>
+      <div class="lv-row" id="q-rpe"></div>
+      <p class="hint lv-desc" id="q-rpe-desc" aria-live="polite"></p>
     </div>
     <button id="btn-q-gen" class="btn btn-go btn-block btn-xl"><svg class="ic"><use href="#i-ai"/></svg><span>Generate session</span></button>
     <p class="hint engine-note"></p>
@@ -485,8 +486,9 @@
       <div class="range-scale num"><span>10</span><span>30</span><span>60</span><span>90</span><span>120</span></div>
     </div>
     <div class="card">
-      <div class="card-head"><h2>Intensity</h2><span class="label" id="sp-rpe-desc"></span></div>
-      <div class="rpe-row" id="sp-rpe"></div>
+      <div class="card-head"><h2>Intensity</h2></div>
+      <div class="lv-row" id="sp-rpe"></div>
+      <p class="hint lv-desc" id="sp-rpe-desc" aria-live="polite"></p>
     </div>
     <div class="card">
       <div class="card-head"><h2>Anything else?</h2><span class="label">Optional</span></div>
@@ -551,6 +553,9 @@
         <button class="seg-btn" data-goal="fatloss">Conditioning</button>
         <button class="seg-btn" data-goal="general">General fitness</button>
       </div>
+      <div class="card-head" style="margin-top:18px"><h2>Hardest day</h2></div>
+      <div class="lv-row" id="wb-level"></div>
+      <p class="hint lv-desc" id="wb-level-desc"></p>
       <label class="field"><span>Split</span>
         <select id="wb-split">
           <option value="auto">Auto (best for your number of days)</option>
@@ -672,6 +677,8 @@
           <span id="p-weight" class="tag num"></span>
           <span id="p-rpe" class="tag num"></span>
         </div>
+        <p class="p-how" id="p-how" hidden></p>
+        <div class="p-safe"><p><b>Careful</b><span id="p-careful"></span></p><p class="stop"><b>Warning sign</b><span id="p-stop"></span></p><p class="stop" id="p-signs"><b>Any time</b><span>Stop right away if you get chest pain, feel dizzy, or can't catch your breath.</span></p></div>
         <div class="p-cue" id="p-cue"></div>
         <div class="wstep" id="p-wstep" hidden>
           <button class="icon-btn" id="p-wminus" aria-label="Less weight"><svg class="ic"><use href="#g-minus"/></svg></button>
@@ -704,6 +711,7 @@
       <div class="rw-xp num">+<span id="rw-xp">0</span> XP</div>
       <div class="xpbar big"><div id="rw-fill"></div></div>
       <div class="xp-meta num"><span id="rw-level">Level 1</span><span id="rw-xpnum"></span></div>
+      <div class="rw-check" id="rw-check"></div>
       <div class="rw-grid" id="rw-grid"></div>
       <div id="rw-regions"></div>
       <ul class="rw-notes" id="rw-notes"></ul>
@@ -761,6 +769,7 @@
       <button class="seg-btn active" data-labtab="fuel" role="tab">Fuel</button>
       <button class="seg-btn" data-labtab="recover" role="tab">Recover</button>
       <button class="seg-btn" data-labtab="moves" role="tab">Exercises</button>
+      <button class="seg-btn" data-labtab="posture" role="tab">Posture</button>
       <button class="seg-btn" data-labtab="chat" role="tab">Ask</button>
     </div>
 
@@ -792,6 +801,18 @@
         <div class="chips chips-pick" id="mv-muscles"></div>
       </div>
       <div id="mv-list"></div>
+    </div>
+
+    <div class="lab-pane" id="lab-posture" hidden>
+      <div class="card">
+        <div class="card-head"><h2>Check your posture</h2><span class="label" id="pos-last"></span></div>
+        <p class="hint" style="margin-top:0">Stand like you normally do, in fitted clothes, with your whole body showing. Put the phone upright at chest height, about 2 to 3 metres away. Your photos stay on this phone.</p>
+        <div class="pos-slots" id="pos-slots"></div>
+        <input type="file" id="pos-file" accept="image/*" hidden>
+        <p class="pos-msg" id="pos-msg" role="alert" hidden></p>
+        <button id="pos-go" class="btn btn-go btn-block btn-xl" type="button" disabled><svg class="ic"><use href="#i-body"/></svg><span>Check my posture</span></button>
+      </div>
+      <div id="pos-out" hidden></div>
     </div>
 
     <div class="lab-pane" id="lab-chat" hidden>
@@ -1244,6 +1265,7 @@
     <div><h2 id="ss-title"></h2><div class="hint num" id="ss-sub" style="margin:2px 0 0"></div></div>
     <button class="icon-btn" data-close aria-label="Close"><svg class="ic"><use href="#g-close"/></svg></button>
   </div>
+  <p class="ss-level" id="ss-level" hidden></p>
   <ul class="ex-list drawer-list" id="ss-list"></ul>
   <div class="resched" id="ss-resched" hidden>
     <label class="field"><span>Date</span><input type="date" id="ss-date"></label>
