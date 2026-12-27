@@ -2028,3 +2028,6 @@ html[data-bg="mountains"] .cmd > canvas { inset: 0 -14px; width: calc(100% + 28p
 .rw-zoom.open .rwz-body { padding-top: 0; }
 .rw-zoom.open .backbar { position: sticky; top: 0; z-index: 5; margin: 0 -16px 4px; padding: 10px 16px; background: var(--surface-2); }
 #rd-tl .rd-line { border-top-color: rgba(255, 255, 255, .11); }
+
+/* picture of the athlete while 3D is loading or being rebuilt */
+.av-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-select: none; }

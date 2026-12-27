@@ -128,7 +128,10 @@ const store = {
 };
 
 let profile = { ...DEFAULT_PROFILE, ...store.get('ic.profile', {}) };
-const saveProfile = () => store.set('ic.profile', profile);
+const saveProfile = () => { store.set('ic.profile', profile); headerSoon(); };
+/** Anything saved can change the header's numbers: redraw them once, right after. */
+let headerT = 0;
+function headerSoon() { if (!headerT) headerT = setTimeout(() => { headerT = 0; try { renderHeaderPills(); } catch { /* still starting up */ } }, 30); }
 
 /** Phones and low-memory devices get the lightweight model automatically. */
 function defaultModel() {
@@ -184,7 +187,7 @@ function dayLabel(s) {
 
 /* --- Session library: [{ id, w, source, ts }] --- */
 const getSessions = () => store.get('ic.sessions', []);
-const saveSessions = list => store.set('ic.sessions', list.slice(0, 200));
+const saveSessions = list => { store.set('ic.sessions', list.slice(0, 200)); headerSoon(); };
 const findSession = id => getSessions().find(s => s.id === id);
 function upsertSession(w, source, id) {
   const list = getSessions();
@@ -200,7 +203,7 @@ function upsertSession(w, source, id) {
 
 /* --- Schedule events: [{ id, date, start (minutes), sid, done, source }] --- */
 const getEvents = () => store.get('ic.events', []);
-const saveEvents = list => store.set('ic.events', list);
+const saveEvents = list => { store.set('ic.events', list); headerSoon(); };
 function addEvent(date, start, sid, source = 'manual', done = false) {
   const ev = { id: uid(), date, start: clamp(Math.round(start), 0, 23 * 60 + 45), sid, done, source };
   saveEvents([...getEvents(), ev]);
@@ -250,7 +253,7 @@ function toggleTaskDone(date, key) {
 }
 const normDays = days => Array.from({ length: 7 }, (_, i) => slotsOf((days || [])[i]));
 const getRoutine = () => { const r = { ...ROUTINE_DEFAULT, ...store.get('ic.routine', {}) }; r.days = normDays(r.days); return r; };
-const saveRoutine = r => { store.set('ic.routine', r); weekAlarmNudge(); };
+const saveRoutine = r => { store.set('ic.routine', r); weekAlarmNudge(); headerSoon(); };
 /* iPhone: weekly Clock alarms were set before and the routine now differs → one quiet reminder to swap them. */
 let nudgeT = 0;
 function weekAlarmNudge() {
@@ -306,7 +309,7 @@ function getStats() {
   delete s.upper;
   return s;
 }
-const saveStats = s => store.set('ic.stats', s);
+const saveStats = s => { store.set('ic.stats', s); headerSoon(); };
 
 /** One-time migration from the Mon–Sun routine version to schedule events. */
 (function migrateWeek() {
@@ -2863,7 +2866,7 @@ function afterCreate(sid) {
 /** Shared generation: on-device AI when running, otherwise the rule engine. */
 async function generateSession({ aiPrompt, rulePrompt, ruleOpts, ruleBuild, category, rpe, statusEl, btn, post }) {
   if (ai.busy) return;
-  ai.busy = true;
+  ai.busy = true; window.__agonAI = true;
   btn.disabled = true;
   let w = null, src = 'quick';
   try {
@@ -2894,7 +2897,7 @@ async function generateSession({ aiPrompt, rulePrompt, ruleOpts, ruleBuild, cate
     statusEl.textContent = "Couldn't build that session. Try again or change the options.";
     toast("Couldn't build that session. Please try again.");
   } finally {
-    ai.busy = false;
+    ai.busy = false; window.__agonAI = false;
     btn.disabled = false;
   }
 }
@@ -4141,7 +4144,6 @@ function bindBody() {
     onBodyChange();
   });
   $('[data-pf="level"]').addEventListener('change', () => { profile.baseline.autoLevel = false; saveProfile(); });
-  $('[data-pf="unit"]').addEventListener('change', () => fillBodyForm());
   $('#onboard-done').addEventListener('click', () => {
     readBodyForm();
     const miss = bodyMissing(true);
@@ -4267,6 +4269,7 @@ function bindSystem() {
       if (key === 'model' && ai.state !== 'loading') setAIState(isLoaded() ? 'ready' : (ai.gpu && ai.gpu.ok ? 'idle' : 'nogpu'), ai.gpu && ai.gpu.reason);
       if (key === 'wakeLock' && !v && player.running) setWakeLock(false);
       if (key === 'voice') renderVoiceBtn();
+      if (key === 'unit') fillBodyForm();                 // boxes and labels follow the new unit at once (before anyone edits them)
       if (key === 'unit' || key === 'tempo') renderAll();
     };
     input.addEventListener('change', handler);
@@ -5387,14 +5390,29 @@ function registerSW() {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
     setInterval(() => reg.update().catch(() => {}), 30 * 60000);
   }).catch(e => console.warn('Service worker registration failed', e));
-  // a new version took over: reload once so you're on it straight away (not mid-session)
-  let reloaded = false;
+  // a new version took over: reload once so you're on it, but only at a quiet moment (never while you're making or doing something)
+  let waiting = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloaded) return;
-    const go = () => { if (!reloaded) { reloaded = true; location.reload(); } };
-    if (player.running) document.addEventListener('agon:phase', function f() { if (!player.running) { document.removeEventListener('agon:phase', f); go(); } });
-    else go();
+    if (!hadController || waiting) return;
+    waiting = true;
+    let touched = performance.now();
+    ['pointerdown', 'keydown', 'scroll'].forEach(n => document.addEventListener(n, () => { touched = performance.now(); }, { capture: true, passive: true }));
+    const go = () => {
+      if (inTheMiddle() || (!document.hidden && performance.now() - touched < 5000)) return;
+      clearInterval(timer);
+      try { sessionStorage.setItem('agon_back', currentView); } catch { /* opens on Home */ }
+      location.reload();
+    };
+    const timer = setInterval(go, 2000);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) go(); });
   });
+}
+/** Is the user in the middle of something a reload would throw away? */
+function inTheMiddle() {
+  const a = document.activeElement, shown = q => $$(q).some(e => e.offsetParent !== null || getComputedStyle(e).position === 'fixed' && !e.hidden && getComputedStyle(e).display !== 'none');
+  return player.running || ai.busy || ai.state === 'loading' || lab.busy || have.busy || have.items.length > 0 || studioOpen || /^create/.test(currentView) || !!cal.zoom || !!cal.editId
+    || !!$('.sheet.open') || document.documentElement.classList.contains('life-open') || !$('#reward').hidden
+    || !!(a && a.matches('input:not([type=checkbox]), textarea, select, [contenteditable]')) || shown('.ail-modal, .sx-modal, #onboard, #auth-gate, #alarm-screen');
 }
 
 /** Resolves when the loading screen has finished. */
@@ -5504,6 +5522,11 @@ function applyBg(name, save) {
 async function init() {
   applyBg(store.get('agon_bg', 'dusk'));
   flyLines(); initOrbit();
+  // after a quiet update, come back to the page you were on
+  try { const v = sessionStorage.getItem('agon_back'); sessionStorage.removeItem('agon_back'); if (v && v !== 'home' && TABS.includes(v)) whenLoaded().then(() => { if (currentView === 'home') showView(v); }); } catch { /* Home */ }
+  // a new day began while Agōn was open or in the background: refresh everything that depends on the date
+  { let day = localDate(); const roll = () => { if (document.hidden || localDate() === day) return; day = localDate(); renderAll(); renderHeaderPills(); if (!player.running && !studioOpen && !/^create/.test(currentView) && !cal.zoom && !$('.sheet.open')) { const y = scrollY; showView(currentView); scrollTo(0, y); } };
+    document.addEventListener('visibilitychange', roll); setInterval(roll, 30000); }
   whenLoaded().then(() => { replayFly($('.page-bg')); replayFly($('.bt-go')); });
   $('#bg-pick').addEventListener('click', e => { const b = e.target.closest('[data-bg]'); if (b) applyBg(b.dataset.bg, true); });
   applyHoloColor();

@@ -1,7 +1,7 @@
 /* =========================================================
    Agōn — avatar.js
-   3D holographic athlete (Three.js / WebGL), with a 2D SVG
-   fallback for devices without WebGL.
+   3D athlete (Three.js / WebGL). While 3D isn't available a
+   picture of the same athlete stands in and 3D is retried.
 
    Rendering
    - A sculpted, articulated human built from ~90 anatomical
@@ -43,10 +43,10 @@
 
 import {
   TIER_STEPS, TIER_NAMES, REGIONS, HOLO_COLORS, HI_COLORS, OUTFITS, LOOK_OPTIONS, DEFAULT_LOOK, skinColor, HAIR_COLORS, ACC_COLORS,
-  tierOf, tierValue, poseForExercise as basePose, avatarSVG,
+  tierOf, tierValue, poseForExercise as basePose,
 } from './avatar-svg.js';
 
-export { skinColor, HAIR_COLORS, ACC_COLORS, TIER_STEPS, TIER_NAMES, REGIONS, HOLO_COLORS, HI_COLORS, OUTFITS, LOOK_OPTIONS, DEFAULT_LOOK, tierOf, tierValue, avatarSVG };
+export { skinColor, HAIR_COLORS, ACC_COLORS, TIER_STEPS, TIER_NAMES, REGIONS, HOLO_COLORS, HI_COLORS, OUTFITS, LOOK_OPTIONS, DEFAULT_LOOK, tierOf, tierValue };
 
 const THREE_URL = './vendor/three.module.min.js';
 const PI = Math.PI;
@@ -108,7 +108,7 @@ const MUSCLE_GROUPS = GROUPS.slice(0, GROUPS.indexOf('base'));
 
 /** Screen point → the muscle group under it (null for skin, clothes, hair or empty space). */
 function pickMuscle(x, y) {
-  if (!E || failed) return null;
+  if (!E) return null;
   const r = E.canvas.getBoundingClientRect();
   if (!r.width) return null;
   const ray = new T.Raycaster();
@@ -198,7 +198,7 @@ function frame(look) {
 
 let T = null;          // THREE namespace
 let E = null;          // engine state
-let failed = false;    // WebGL unavailable / lost → SVG fallback
+let retryT = 0, tries = 0; // 3D lost or not loaded yet: try again until it works (never swap in another figure)
 let initPromise = null;
 
 const state = {
@@ -210,7 +210,9 @@ const state = {
 function webglAvailable() {
   try {
     const c = document.createElement('canvas');
-    return !!c.getContext('webgl2'); // three.js r169 needs WebGL 2
+    const g = c.getContext('webgl2'); // three.js r169 needs WebGL 2
+    if (g) g.getExtension('WEBGL_lose_context')?.loseContext();   // phones allow only a few: hand this one straight back
+    return !!g;
   } catch { return false; }
 }
 
@@ -1310,10 +1312,10 @@ function makeEngine() {
     clock: performance.now(), raf: 0, cycleRegion: 0, layerRects: null, layerAt: 0,
   };
 
+  e.dprMax = e.dpr; e.dprMin = Math.min(1.5, e.dpr); e.shadowMax = mobile ? 1024 : 2048;
   // Resize / visibility
   e.ro = new ResizeObserver(() => { resize(); e.layerRects = null; });
   e.io = new IntersectionObserver(entries => { e.visible = entries.some(x => x.isIntersecting); if (e.visible) loop(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) loop(); });
 
   // Drag-to-rotate (horizontal drags only; vertical scrolling still works)
   let px = 0, py = 0, lastT = 0, decided = false;
@@ -1353,6 +1355,7 @@ function makeEngine() {
     zoomAt(ev.clientX, ev.clientY, clamp(e.zoom * Math.exp(ev.deltaY * 0.0012), ZOOM_MIN, 1.5));
     e.lastDrag = performance.now();
   }, { passive: false });
+  e.off = new AbortController();
   window.addEventListener('pointermove', ev => {
     if (touches.has(ev.pointerId)) touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     if (pinch && touches.size === 2) {
@@ -1377,7 +1380,7 @@ function makeEngine() {
     e.yaw += d;
     e.yawVel = (d / dt) * 1000;
     px = ev.clientX; py = ev.clientY; lastT = now; e.lastDrag = now;
-  });
+  }, { signal: e.off.signal });
   const end = ev => {
     const tp = e.tap; e.tap = null;
     // a quick, still tap on the body selects the muscle under the finger
@@ -1395,8 +1398,8 @@ function makeEngine() {
     }
     touches.delete(ev.pointerId); if (touches.size < 2) pinch = null; e.dragging = false;
   };
-  window.addEventListener('pointerup', end);
-  window.addEventListener('pointercancel', end);
+  window.addEventListener('pointerup', end, { signal: e.off.signal });
+  window.addEventListener('pointercancel', end, { signal: e.off.signal });
   // two fingers on the character always zoom it, never scroll or zoom the page
   canvas.addEventListener('touchstart', ev => { if (state.interactive && ev.touches.length > 1) ev.preventDefault(); }, { passive: false });
   canvas.addEventListener('touchmove', ev => { if (state.interactive && (ev.touches.length > 1 || panMode)) ev.preventDefault(); }, { passive: false });
@@ -1404,9 +1407,7 @@ function makeEngine() {
 
   canvas.addEventListener('webglcontextlost', ev => {
     ev.preventDefault();
-    failed = true;
-    cancelAnimationFrame(e.raf);
-    if (state.el) renderFallback();
+    if (E === e) lose3D('the phone took the graphics memory back');
   });
   return e;
 }
@@ -1462,8 +1463,9 @@ async function buildBody() {
   const key = `${look.frame}|${look.hair}|${look.beard}|${look.bottoms}|${look.top}|${Object.values(accessoryLook(look)).join(',')}`;
   if (E.lookKey === key && E.B) return;
   E.lookKey = key;
-  const glb = await modelFor(look);
-  if (E.lookKey !== key) return;
+  const mine = E, glb = await modelFor(look);
+  if (E !== mine || E.lookKey !== key) return;
+  if (!glb) { E.lookKey = ''; if (!E.B) showStill(); retry3D(); bootReady(); return; }      // the model didn't arrive: keep what's on screen and try again
   if (glb !== E.glb) {
     if (E.glb) E.stage.remove(E.glb.model);
     if (glb) glb.added = false;
@@ -1533,14 +1535,19 @@ async function buildBody() {
 const GLB_URL = './athlete.glb';
 /** Bundled, rigged human models built from the CC0 MakeHuman base mesh. */
 const MODEL_URL = { m: new URL('./models/athlete-male.glb', import.meta.url).href, f: new URL('./models/athlete-female.glb', import.meta.url).href };
-const glbCache = {};
+let glbCache = {};
 
 /** The model for this look: the user's own ./athlete.glb if present, else the bundled one for the frame. */
 async function modelFor(look) {
   if (!('user' in glbCache)) glbCache.user = await loadGLB(GLB_URL);
   if (glbCache.user) return glbCache.user;
   const k = look.frame === 'f' ? 'f' : 'm';
-  if (!(k in glbCache)) glbCache[k] = await loadGLB(MODEL_URL[k]);
+  if (!glbCache[k]) {                                                          // share one download; a failed one is never remembered
+    const cache = glbCache, job = cache[k] = loadGLB(MODEL_URL[k]);
+    const m = await job;
+    if (cache[k] === job) { if (m) cache[k] = m; else delete cache[k]; }
+    return m;
+  }
   return glbCache[k];
 }
 
@@ -1558,6 +1565,8 @@ async function readAll(res, onBytes) {
 const bootReady = () => window.__boot && window.__boot.done('athlete');
 
 document.addEventListener('agon:loaded', () => { wake(2500); loop(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { wake(1200); loop(); if (retryT) retry3D(150); } });
+window.addEventListener('online', () => { if (retryT) retry3D(150); });
 
 /** Load a rigged .glb (Draco-compressed or not); null when absent or unusable. */
 async function loadGLB(url) {
@@ -3237,7 +3246,7 @@ function applyJoints(J, k) {
 }
 
 function frameTick() {
-  if (!E || failed || !state.el || !E.visible || document.hidden || (window.__boot && window.__boot.quiet)) { E && (E.raf = 0); return; }
+  if (!E || !state.el || !E.visible || document.hidden || (window.__boot && window.__boot.quiet)) { E && (E.raf = 0); return; }
   E.raf = requestAnimationFrame(frameTick);
   const now = performance.now();
   // Frame budget: 30 fps for the turning showcase (home, studio) and on phones; 60 fps while you drag
@@ -3253,12 +3262,7 @@ function frameTick() {
   E.shared.uTime.value = time;
 
   const { p, t, rep } = currentPhase(now);
-  if (!E.B) { // projector boots while the body is sculpted
-    E.camera.position.set(0, E.camY + 0.15, E.camDist);
-    E.camera.lookAt(0, E.camY, 0);
-    E.renderer.render(E.scene, E.camera);
-    return;
-  }
+  if (!E.B) return;                                    // still loading: the picture stands in
   const target = computePose(state.pose, p, state.paused ? t : time, E.F, rep);
   if (!E.J) { E.J = blankPose(); applyJoints(target, 1); } else applyJoints(target, 1 - Math.exp(-dt * (state.mode === 'train' ? 11 : 6)));
   retargetGLB();
@@ -3352,20 +3356,22 @@ function frameTick() {
   if (E.frames % 2 === 0 || E.frames < 3) E.renderer.shadowMap.needsUpdate = true;
   const t0 = performance.now();
   E.renderer.render(E.scene, E.camera);
+  afterDraw(now);
   drawCallouts();
 
   // adaptive quality: if frames still take too long, step down (resolution, then shadow detail)
   const cost = performance.now() - t0;
   E.slow = E.slow * 0.95 + (dt > (fast ? 0.021 : 0.045) || cost > 14 ? 0.05 : 0);
+  if (window.__agonAI) E.slow = 0;                     // the AI is using the chip for a moment: that says nothing about the athlete
   if (E.frames > 60 && E.slow > 0.5) {
     E.slow = 0; E.frames = 0;
-    if (E.dpr > 1) { E.dpr = Math.max(1, E.dpr - 0.25); resize(); }
+    if (E.dpr > E.dprMin) { E.dpr = Math.max(E.dprMin, E.dpr - 0.25); resize(); }
     else if (E.qTier === 0) { E.qTier = 1; E.key.shadow.mapSize.set(256, 256); if (E.key.shadow.map) { E.key.shadow.map.dispose(); E.key.shadow.map = null; } }
   }
 }
 
 function loop() {
-  if (E && !E.raf && !failed && state.el && E.visible && !document.hidden && !(window.__boot && window.__boot.quiet)) {
+  if (E && !E.raf && state.el && E.visible && !document.hidden && !(window.__boot && window.__boot.quiet)) {
     E.clock = performance.now();
     E.raf = requestAnimationFrame(frameTick);
   }
@@ -3480,7 +3486,7 @@ function markCallout(region) {
 function setupCallouts(o) {
   if (state.callouts) state.callouts.svg.remove();
   state.callouts = null;
-  if (!o || failed) return;
+  if (!o) return;
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('class', 'callout-lines');
@@ -3497,18 +3503,48 @@ function setupCallouts(o) {
   if (E) E.layerRects = null;
 }
 
-/* ---------- SVG fallback ---------- */
+/* ---------- when 3D isn't there (loading, memory taken back, no graphics) ----------
+   A picture of the real athlete stands in, and 3D is rebuilt as soon as it can be. */
 
-const SVG_POSE = { lunge: 'squat', jack: 'cardio', march: 'cardio', carry: 'idle', lraise: 'vpress', fraise: 'vpress', pullapart: 'row',
-  triext: 'vpress', calf: 'squat', squathold: 'squat', lungehold: 'squat', hang: 'vpull', kneeraise: 'vpull', dip: 'hpress', climber: 'cardio',
-  bridge: 'hinge', superman: 'hold', allfours: 'hold', burpee: 'cardio', broadjump: 'squat', olift: 'hinge' };
-
-function renderFallback() {
-  const el = state.el;
-  if (!el) return;
-  el.classList.remove('is-3d');
-  el.innerHTML = avatarSVG({ ...state.stats, look: state.look, pose: SVG_POSE[state.pose] || state.pose, id: state.id, platform: true });
-  if (state.callouts) { state.callouts.svg.remove(); state.callouts = null; }
+let snap = null, snapKey = '';                          // the athlete's own last look, photographed on Home
+function showStill() {
+  const el = state.el; if (!el) return;
+  let im = el.querySelector('img.av-still');
+  if (!im) { im = document.createElement('img'); im.className = 'av-still'; im.alt = ''; im.draggable = false; el.appendChild(im); }
+  const src = snap || new URL(`./art/athlete-${state.look.frame === 'f' ? 'f' : 'm'}.webp`, import.meta.url).href;
+  if (im.src !== src) im.src = src;
+  el.classList.add('is-3d');
+}
+function hideStill() { document.querySelectorAll('img.av-still').forEach(i => i.remove()); }
+/** Called right after a drawn frame (the only moment the canvas can be read). */
+function afterDraw(now) {
+  if (E.drawn !== E.lookKey) { E.drawn = E.lookKey; E.drawnAt = now; hideStill(); }
+  if (now - E.drawnAt > 8000) tries = 0;                // it has been fine for a while
+  if (state.mode === 'home' && snapKey !== E.lookKey && now - E.drawnAt > 1200 && E.zoom > 0.97) {
+    snapKey = E.lookKey;
+    try { E.canvas.toBlob(b => { if (!b) return; if (snap) URL.revokeObjectURL(snap); snap = URL.createObjectURL(b); }, 'image/webp', 0.8); } catch { /* keep the bundled picture */ }
+  }
+}
+function lose3D(why) {
+  console.warn('3D athlete paused:', why);
+  const old = E;
+  E = null; initPromise = null; glbCache = {};
+  if (old) {
+    cancelAnimationFrame(old.raf);
+    old.io.disconnect(); old.ro.disconnect(); if (old.off) old.off.abort();
+    old.canvas.remove();
+    try { old.renderer.dispose(); } catch { /* already gone */ }
+  }
+  showStill(); retry3D();
+}
+/** Try again: quickly at first, then less often. Waits while Agōn is in the background. */
+function retry3D(ms) {
+  clearTimeout(retryT);
+  retryT = setTimeout(() => {
+    if (document.hidden) { retryT = -1; return; }        // picked up again when Agōn is back on screen
+    retryT = 0; tries++;
+    if (E) buildBody().catch(() => retry3D()); else athlete.init();
+  }, ms ?? Math.min(20000, 500 * 2 ** tries));
 }
 
 /* =========================================================
@@ -3520,27 +3556,28 @@ export const athlete = {
   init() {
     if (initPromise) return initPromise;
     initPromise = (async () => {
-      if (!webglAvailable()) { failed = true; bootReady(); return false; }
       try {
+        if (!webglAvailable()) throw new Error('no WebGL 2 right now');
         T = await import(THREE_URL);
         FINGER_AXIS = new T.Vector3(0, 0, 1);
         AXIS_Z = new T.Vector3(0, 0, 1); qClav = new T.Quaternion();
         E = makeEngine();
-        buildBody().catch(err => { console.warn('Athlete build failed', err); bootReady(); });
+        document.dispatchEvent(new CustomEvent('agon:avatar-ready', { detail: { athlete } }));
+        buildBody().catch(err => { console.warn('Athlete build failed', err); if (E) E.lookKey = ''; showStill(); bootReady(); retry3D(); });
         applyStats();
         if (state.el) athlete.mount(state.el, {});
         return true;
       } catch (err) {
-        console.warn('3D athlete unavailable, using 2D fallback', err);
-        failed = true; bootReady();
-        if (state.el) renderFallback();
+        console.warn('3D athlete not available yet', err);
+        showStill(); bootReady(); retry3D();
         return false;
       }
     })();
+    { const p = initPromise; p.then(ok => { if (!ok && initPromise === p) initPromise = null; }); }   // a failed start can be tried again
     return initPromise;
   },
 
-  get is3D() { return !!E && !failed; },
+  get is3D() { return !!E; },
 
   /** Diagnostics / tooling: the live engine (scene, rig, meshes). */
   get engine() { return E; },
@@ -3569,11 +3606,14 @@ export const athlete = {
     if ('pose' in opts) { state.pose = opts.pose; state.start = performance.now(); state.paused = false; }
     if ('id' in opts) state.id = opts.id;
     state.interactive = opts.interactive ?? true;
-    if (failed) { renderFallback(); return; }
-    if (!E) { el.classList.add('is-3d'); athlete.init(); return; }
+    if (!E || !E.B) showStill();
     if ('callouts' in opts) setupCallouts(opts.callouts);
+    if (!E) { if (retryT) retry3D(400); else athlete.init(); return; }
+    if (E.canvas.parentNode !== el || state.mode !== 'train') {                   // a slow moment earlier never lowers the quality for good
+      E.slow = 0; E.frames = 0; E.dpr = E.dprMax;
+      if (E.qTier) { E.qTier = 0; E.key.shadow.mapSize.set(E.shadowMax, E.shadowMax); if (E.key.shadow.map) { E.key.shadow.map.dispose(); E.key.shadow.map = null; } }
+    }
     if (E.canvas.parentNode !== el) {
-      el.querySelectorAll('svg.av').forEach(s => s.remove());
       el.appendChild(E.canvas);
     }
     el.classList.add('is-3d');
@@ -3603,9 +3643,8 @@ export const athlete = {
       rebuild = ['frame', 'hair', 'beard', 'bottoms', 'top', 'accHead', 'accEyes', 'accEars', 'accNeck', 'accWrist', 'accHands', 'accWaist', 'accKnees', 'accColor'].some(k => next[k] !== state.look[k]);
       state.look = next;
     }
-    if (failed) { if (!quiet) renderFallback(); return; }
     if (!E) return;
-    if (rebuild) { buildBody(); }
+    if (rebuild) buildBody().catch(() => { if (E) E.lookKey = ''; retry3D(); });
     applyStats();
     wake(2500);
   },
@@ -3618,17 +3657,12 @@ export const athlete = {
     if (cycle) state.cycle = cycle;
     state.start = start ?? performance.now();
     if (state.paused) state.pausedAt = state.start;
-    if (failed && state.el) {
-      const svg = state.el.querySelector('svg.av');
-      if (svg) svg.setAttribute('class', `av holo pose-${SVG_POSE[pose] || pose}${state.paused ? ' paused' : ''}`);
-    }
   },
 
   pause(on) {
     const now = performance.now();
     if (on && !state.paused) { state.paused = true; state.pausedAt = now; }
     if (!on && state.paused) { state.start += now - state.pausedAt; state.paused = false; }
-    if (failed && state.el) state.el.querySelector('svg.av')?.classList.toggle('paused', !!on);
   },
 
   /**
