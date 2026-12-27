@@ -1,6 +1,6 @@
 /**
  * voice-and-ai-lock.js — Agōn add-on (vanilla ES module, no dependencies).
- * 1. AgonVoiceFix: unlocks audio on the first tap, falls back to device speech when a voice clip is missing,
+ * 1. AgonVoiceFix: unlocks audio on the first tap, never swaps the coach's voice for the phone's own,
  *    and adds a test / mute pill to the top bar.
  * 2. AgonAILock: until the offline AI model is downloaded, Custom / Deep AI features show a glass key lock;
  *    tapping one opens a 1-tap download modal with real progress. Instant rule-based workouts stay unlocked.
@@ -34,9 +34,6 @@ const CSS = `
 const injectStyles = () => { if (D.getElementById('avl-style')) return; const s = el('style'); s.id = 'avl-style'; s.textContent = CSS; D.head.append(s); };
 
 /* ================= 1. AgonVoiceFix ================= */
-const PERSONA = {   // pitch / rate for the device-speech fallback, matched to each coach
-  coach: [1, 1], mentor: [1.05, .92], sergeant: [.7, 1.05], hype: [1.15, 1.18], cheer: [1.3, 1.1], pro: [.9, 1],
-};
 const CUE_TEXT = { set_start: 'Go!', set_complete: 'Set complete.', pr_hit: 'New personal record!', rest: 'Rest.', done: 'Workout complete. Great job.' };
 const persona = () => { try { return (JSON.parse(ls.get('ic.profile', '{}')) || {}).coachVoice || 'coach'; } catch { return 'coach'; } };
 const muted = () => ls.get('agon_voice_muted') === '1';
@@ -54,28 +51,18 @@ function cueText(cue) {
   if (Array.isArray(cue)) return cue.slice(1).find(t => typeof t === 'string' && /\s/.test(t)) || CUE_TEXT[cue[0]] || String(cue[0] || '');
   return CUE_TEXT[cue] || String(cue || '').replace(/[_-]+/g, ' ');
 }
-function speak(text) {
-  const S = W.speechSynthesis;
-  if (!S || !text || muted()) return false;
-  const [pitch, rate] = PERSONA[persona()] || PERSONA.coach;
-  const u = new SpeechSynthesisUtterance(text);
-  const voices = S.getVoices().filter(v => /^en/i.test(v.lang));
-  u.voice = voices.find(v => /natural|neural|premium|enhanced/i.test(v.name)) || voices.find(v => v.localService) || voices[0] || null;
-  u.pitch = pitch; u.rate = rate; u.volume = 1;
-  S.cancel(); S.speak(u);
-  return true;
-}
+/** The coach only ever speaks with its own recorded voice. If a line isn't recorded it stays quiet: no robot voice from the phone. */
+function speak() { return false; }
 function unlockAudio() {
   if (unlocked) return; unlocked = true;
   try {
     const AC = W.AudioContext || W.webkitAudioContext;
     if (AC) { ctx = ctx || new AC(); ctx.resume?.(); const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); }
   } catch { /* no Web Audio */ }
-  try { const S = W.speechSynthesis; if (S) { S.getVoices(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; S.speak(u); } } catch { /* no speech */ }
   try { W.AgonVoice?.unlockAudio?.(); } catch { /* optional */ }
   ['pointerdown', 'touchstart', 'keydown'].forEach(t => W.removeEventListener(t, unlockAudio, true));
 }
-/** Wrap AgonVoice.playCue / playSequence: honour mute, and speak locally when a clip is missing or fails. */
+/** Wrap AgonVoice.playCue / playSequence: honour mute; a missing clip stays silent. */
 function wrapVoice(V) {
   if (!V || V.__avlWrapped) return; V.__avlWrapped = true;
   const guard = (fn, toText) => async function (...args) {
@@ -101,7 +88,7 @@ function mountPill() {
   pill.addEventListener('click', async e => {
     const b = e.target.closest('[data-avl]'); if (!b) return;
     unlockAudio();
-    if (b.dataset.avl === 'mute') { ls.set('agon_voice_muted', muted() ? '0' : '1'); if (muted()) W.speechSynthesis?.cancel(); sync(); return; }
+    if (b.dataset.avl === 'mute') { ls.set('agon_voice_muted', muted() ? '0' : '1'); sync(); return; }
     if (muted()) { ls.set('agon_voice_muted', '0'); sync(); }
     pill.classList.add('playing'); setTimeout(() => pill.classList.remove('playing'), 1600);
     const ok = W.AgonVoice?.test ? await W.AgonVoice.test().catch(() => false) : false;

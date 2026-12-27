@@ -29,7 +29,8 @@
    ========================================================= */
 
 import { initLife, addLifeGoal } from './life-extension.js';
-import { LINES, PACKS as VOICE_PACKS, charFor, lockerLine, initVoice, loadPack, warm as warmVoice, speak as speakPack, stop as stopVoice } from './voice-coach.js';
+import { EXERCISE_DB } from './exercise-db.js';
+import { LINES, fetchNames, cueFor, PACKS as VOICE_PACKS, charFor, lockerLine, initVoice, loadPack, warm as warmVoice, speak as speakPack, stop as stopVoice } from './voice-coach.js';
 import { readPlan } from './plan-reader.js';
 import { account, authEnabled, loadClerk, syncFromClerk, saveUsername, savePhoto, removePhoto, signOut, mountAuthForm, clerkInstance, initials } from './auth.js';
 import { computeLevels, levelBand, fmtValue, NORMS, MAX_LEVEL } from './norms.js';
@@ -716,7 +717,7 @@ function estimateMinutes(w) {
 /** Region an exercise mostly trains: push, pull, core, lower or cardio. */
 function muscleGroup(ex) {
   const n = ex.name.toLowerCase();
-  const item = LIB.find(x => x.n.toLowerCase() === n);
+  const item = findExercise(n);
   if (item) {
     if (item.t.includes('mobility')) return 'mobility';
     if (item.t.includes('cardio') && !item.t.includes('lower') && !item.t.includes('upper')) return 'cardio';
@@ -861,9 +862,25 @@ function suggestWeight(item, level, unit) {
 
 const matchInt = (t, re) => { const m = t.match(re); return m ? parseInt(m[1], 10) : null; };
 
+/* ~900 exercises beyond the built-in library: any of them can be asked for by name, and the athlete knows how to do them. */
+const DB_EQ = { b: 'barbell', d: 'dumbbells', k: 'kettlebell', c: 'cables', n: 'bands', m: 'machines', w: 'other', o: 'bodyweight' };
+const DB_REGION = { chest: 'push', shoulders: 'push', triceps: 'push', lats: 'pull', 'middle back': 'pull', traps: 'pull', biceps: 'pull', forearms: 'pull', 'lower back': 'pull', neck: 'pull', abdominals: 'core' };
+const plainName = s => ` ${String(s).toLowerCase().replace(/['’]/g, '').replace(/\bdb\b/g, 'dumbbell').replace(/\bbb\b/g, 'barbell').replace(/\bkb\b/g, 'kettlebell').replace(/[^a-z0-9]+/g, ' ').trim().replace(/s\b/g, '')} `;
+let dbItems = null;
+function dbList() {
+  return dbItems ||= EXERCISE_DB.map(([n, g, m, kind]) => ({ key: plainName(n.replace(/\s+-\s+.*$/, '')), item: { n, eq: DB_EQ[g] || 'bodyweight', t: kind === 's' ? ['mobility'] : kind === 'c' || kind === 'p' ? ['cardio'] : [DB_REGION[m] || 'lower'], k: [], load: g === 'b' ? 'heavy' : g === 'o' ? undefined : 'medium', mode: kind === 's' || kind === 'c' || /\bplank|\bhold\b/i.test(n) ? 'timed' : undefined, c: cueFor(n) } })).filter(x => x.key.trim().includes(' '));
+}
+/** A built-in or known exercise by its exact name. */
+function findExercise(n) { const k = String(n).trim().toLowerCase(); return LIB.find(x => x.n.toLowerCase() === k) || (dbList().find(x => x.item.n.toLowerCase() === k) || {}).item; }
+function dbNamed(t) {
+  const text = plainName(t), out = [];
+  for (const { key, item } of dbList()) { const at = text.indexOf(key); if (at >= 0) out.push({ item, idx: at, len: key.length + 2 }); }
+  return out;
+}
 /** Find exercises the user named. Longer keyword matches win ("goblet squat" beats "squat"). */
 function findNamedExercises(t) {
   const hits = [];
+  for (const e of dbNamed(t)) hits.push(e);                    // full names from the big exercise list ("incline cable flye")
   for (const item of LIB) {
     for (const k of item.k) {
       const pattern = k.replace(/-/g, '[- ]?');
@@ -1302,6 +1319,9 @@ function buildSteps(w) {
   return steps;
 }
 
+/** Fetch any exercise names the coach's recordings don't have, in the same voice, before they're needed. */
+function warmNames(w) { if (profile.voice && w && w.exercises) fetchNames(charOf(), w.exercises.map(e => e.name), VOICE_API).catch(() => null); }
+
 function startWorkout(w, sid = null, eid = null) {
   stopTimer();
   closeSheets();
@@ -1324,6 +1344,7 @@ function startWorkout(w, sid = null, eid = null) {
     if (last && last.unit === profile.unit) return { val: last.val, each: last.each };
     return parseLoad(ex.suggested_weight);
   });
+  warmNames(w);
   $('#player-empty').hidden = true;
   $('#reward').hidden = true;
   $('#player').hidden = false;
@@ -2891,6 +2912,7 @@ async function generateSession({ aiPrompt, rulePrompt, ruleOpts, ruleBuild, cate
   statusEl.textContent = src === 'ai' ? 'Compiled by the on-device AI.' : 'Compiled instantly by the Smart Rule Engine.';
   if (w._title) { w.session_title = w._title; delete w._title; }
   if (post) post(w);
+  warmNames(w);
   afterCreate(upsertSession(w, src));
   } catch (e) {
     console.error('Session creation failed', e);
@@ -3013,7 +3035,7 @@ function specificBuild(spec = { ...sp, notes: $('#sp-notes').value || '', title:
   const avoidRes = SP_AVOID.filter(([k]) => sp.avoid.has(k)).map(a => a[2]);
   const avoided = x => avoidRes.some(re => re.test(x.n));
   const avail = new Set([...sp.equip, 'bodyweight']);
-  const byName = n => LIB.find(x => x.n.toLowerCase() === n.toLowerCase());
+  const byName = findExercise;
   // the user's own picks always stay (even if they'd normally be filtered), plus any exercise named in the notes
   const must = [...(sp.mustItems || []), ...sp.must.map(n => byName(n) || { n, eq: 'bodyweight', t: [], c: 'Your pick: move with control.' }), ...findNamedExercises(notes)]
     .filter((x, i, a) => a.findIndex(y => y.n === x.n) === i);
@@ -3731,7 +3753,7 @@ function updateEdEstimate() {
 
 function bindEditor() {
   const list = $('#ed-list');
-  $('#ex-names').innerHTML = LIB.map(x => `<option value="${esc(x.n)}">`).join('');
+  $('#ex-names').innerHTML = [...new Set([...LIB.map(x => x.n), ...EXERCISE_DB.map(x => x[0])])].map(n => `<option value="${esc(n)}">`).join('');
 
   list.addEventListener('input', e => {
     const card = e.target.closest('.ed-ex');
@@ -3752,7 +3774,7 @@ function bindEditor() {
     if (!e.target.classList.contains('ed-name')) return;
     const card = e.target.closest('.ed-ex');
     const ex = editor.w.exercises[+card.dataset.i];
-    const item = LIB.find(x => x.n.toLowerCase() === ex.name.trim().toLowerCase());
+    const nm = ex.name.trim().toLowerCase(), item = findExercise(nm);
     if (!item) return;
     if (!ex.suggested_weight) ex.suggested_weight = suggestWeight(item, profile.level, profile.unit);
     if (!ex.coaching_cue) ex.coaching_cue = item.c;
@@ -4653,7 +4675,7 @@ function addGear(ids, other) {
 }
 /** Join two name lists, tidy them and drop repeats (ignoring capitals and a plural s). */
 function mergeNames(a, b) {
-  const seen = new Set(), key = x => x.toLowerCase().replace(/(?<=[a-z]{3})s$/, '');
+  const seen = new Set(), key = x => (x.length > 3 ? x.toLowerCase().replace(/s$/, '') : x.toLowerCase());
   return [...a, ...b].map(x => String(x).replace(/[<>,]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40)).filter(x => x && !seen.has(key(x)) && seen.add(key(x)));
 }
 

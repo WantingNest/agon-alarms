@@ -43,8 +43,9 @@
 
 import {
   TIER_STEPS, TIER_NAMES, REGIONS, HOLO_COLORS, HI_COLORS, OUTFITS, LOOK_OPTIONS, DEFAULT_LOOK, skinColor, HAIR_COLORS, ACC_COLORS,
-  tierOf, tierValue, poseForExercise as basePose,
+  tierOf, tierValue,
 } from './avatar-svg.js';
+import { moveFor, parsePose, poseMove, gearFor } from './moves.js';
 
 export { skinColor, HAIR_COLORS, ACC_COLORS, TIER_STEPS, TIER_NAMES, REGIONS, HOLO_COLORS, HI_COLORS, OUTFITS, LOOK_OPTIONS, DEFAULT_LOOK, tierOf, tierValue };
 
@@ -55,39 +56,16 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = p => 0.5 - 0.5 * Math.cos(p * 2 * PI); // 0 → 1 → 0 over a rep
 
 /** Movement pattern for an exercise name (adds lunges to the shared mapping). */
-export function poseForExercise(name, timed) {
-  const n = String(name).toLowerCase();
-  // explosive jumps and Olympic lifts first, so "broad jump" isn't read as running or "clean" as a deadlift
-  if (/broad jump|box jump|jump squat|squat jump|tuck jump|vertical jump|long jump|bound/.test(n)) return 'broadjump';
-  if (/snatch|clean|jerk|thruster|push press/.test(n)) return 'olift';
-  if (/clap push|plyo push|explosive push/.test(n)) return 'hpress';
-  if (/wrist|pronation|supination|rising twist|forearm roll|cupping/.test(n)) return 'curl';
-  if (/towel|plate pinch|grip hold|dumbbell hold|static hold|crush/.test(n)) return 'carry';
-  if (/planche|plank lean/.test(n)) return 'hold';
-  if (/crunch|sit-?up|dead bug/.test(n)) return 'crunch';
-  if (/chest press|bench press|floor press/.test(n)) return 'hpress';
-  if (/jumping jack|star jump/.test(n)) return 'jack';
-  if (/burpee/.test(n)) return 'burpee';
-  if (/mountain climber|climber/.test(n)) return 'climber';
-  if (/march/.test(n)) return 'march';
-  if (/farmer|suitcase|carry|waiter walk/.test(n)) return 'carry';
-  if (/bridge|hip thrust/.test(n)) return 'bridge';
-  if (/superman|y-t|snow angel|back extension/.test(n)) return 'superman';
-  if (/pull-?apart/.test(n)) return 'pullapart';
-  if (/lateral raise|side raise/.test(n)) return 'lraise';
-  if (/front raise/.test(n)) return 'fraise';
-  if (/triceps? extension|skull ?crusher|overhead extension|kickback/.test(n)) return 'triext';
-  if (/\bdips?\b/.test(n)) return 'dip';
-  if (/calf/.test(n)) return 'calf';
-  if (/wall sit|squat hold|deep squat/.test(n)) return 'squathold';
-  if (/knee raise|leg raise.*hang|hanging/.test(n)) return 'kneeraise';
-  if (/dead hang|\bhang\b/.test(n)) return 'hang';
-  if (/cat-?cow|child'?s pose|bird dog|quadruped/.test(n)) return 'allfours';
-  if (/greatest stretch|hip flexor|couch stretch|lunge stretch/.test(n)) return 'lungehold';
-  if (/thoracic|open book|halo/.test(n)) return 'twist';
-  if (/pike/.test(n)) return 'hpress';
-  if (/lunge|split squat|bulgarian|step-?up/.test(n)) return 'lunge';
-  return basePose(name, timed);
+/** Any exercise name → the movement and equipment to show (see moves.js). */
+export const poseForExercise = (name, timed) => moveFor(name, timed);
+/** Camera angle, rhythm, grip and muscles for a pose id such as "bench:incline|dumbbell". */
+const poseInfoCache = new Map();
+function poseInfo(id) {
+  let r = poseInfoCache.get(id); if (r) return r;
+  const q = parsePose(id), k = String(id).split(/[:|]/)[0], g = q ? q.g : String(id).split('|')[1];
+  r = q ? { yaw: q.mv.yaw, cyc: q.mv.cyc, floor: !!q.mv.floor, mus: q.mv.mus, grip: !!q.mv.bar || !!g && !/^(bodyweight|ball|plate)$/.test(g), move: true }
+    : { yaw: POSE_YAW[k], cyc: FAST_CYCLE[k], floor: HORIZONTAL.has(k), mus: POSE_MUSCLES[k], grip: GRIP.has(k), move: false };
+  poseInfoCache.set(id, r); return r;
 }
 
 /* ---------- muscle groups ---------- */
@@ -2754,6 +2732,8 @@ function glbCloth(glb, look) {
 let scratchObj = null;
 const scratch = () => scratchObj || (scratchObj = { q: new T.Quaternion(), qp: new T.Quaternion(), v: new T.Vector3(), v2: new T.Vector3() });
 
+let flatS = null;
+const flatScratch = () => flatS || (flatS = { o: new T.Vector3(), i: new T.Vector3(), p: new T.Vector3(), a: new T.Vector3(), b: new T.Vector3(), c: new T.Vector3(), m: new T.Matrix4(), q0: new T.Quaternion(), q1: new T.Quaternion(), q2: new T.Quaternion() });
 /** Drive the model's bones from the procedural rig (world-space rotation retargeting). */
 function retargetGLB() {
   const glb = E.glb;
@@ -2774,17 +2754,40 @@ function retargetGLB() {
     E.B[m.seg].getWorldQuaternion(q);       // rig segment, world
     q.multiply(m.A).multiply(m.qRest);       // → model bone target, world
     if (m.clav) { // collarbones drop when the arms hang down (and rise with them overhead)
-      const sd = m.side || 'L', abd = Math.abs(E.J[`sh${sd}`][2]);
-      const drop = abd <= 1.3 ? 0.24 * (1 - abd / 1.3) : 0; // overhead: shrug the collarbones so the shoulder doesn't fold
+      const sd = m.side || 'L', abd = E.J.elev ? E.J.elev[sd === 'L' ? 0 : 1] : Math.abs(E.J[`sh${sd}`][2]);
+      const drop = (abd <= 1.3 ? 0.24 * (1 - abd / 1.3) : 0) - (E.J.shrug || 0); // overhead: shrug the collarbones so the shoulder doesn't fold
       q.premultiply(qClav.setFromAxisAngle(AXIS_Z, sd === 'L' ? -drop : drop));
     }
     b.parent.getWorldQuaternion(qp);
     b.quaternion.copy(qp.invert().multiply(q));
     b.updateMatrixWorld(true);
   });
+  findPalms(glb);
+  // wrist curls: the hand bends at the wrist, round the line of the knuckles
+  if (glb.palmBones) glb.palmBones.forEach((h, k) => {
+    const a = E.J[k ? 'hdR' : 'hdL'][0], b = h.hd; if (!b || !b.userData.restQ || (Math.abs(a) < 0.01 && !h.bent)) return;
+    h.bent = Math.abs(a) >= 0.01; b.quaternion.copy(b.userData.restQ); b.updateMatrixWorld(true);
+    if (!h.bent || !h.p1) return;
+    h.i1.getWorldPosition(v); h.p1.getWorldPosition(v2); v.sub(v2).normalize(); b.parent.getWorldQuaternion(qp).invert(); v.applyQuaternion(qp);
+    b.quaternion.premultiply(q.setFromAxisAngle(v, k ? a : -a)); b.updateMatrixWorld(true);
+  });
+  // hands flat on the floor: fingers forward, palm down
+  const fk = E.J.flatK || 0;
+  if (glb.palmBones && fk > 0.02 && E.J.flatDir) glb.palmBones.forEach((h, k) => {
+    const b = h.hd; if (!b || !h.i1 || !h.p1 || !b.userData.restQ) return;
+    b.quaternion.copy(b.userData.restQ); b.updateMatrixWorld(true);
+    const S = flatScratch(); b.getWorldPosition(S.o); h.i1.getWorldPosition(S.i); h.p1.getWorldPosition(S.p);
+    const along = S.a.copy(S.i).add(S.p).multiplyScalar(0.5).sub(S.o).normalize(), across = S.b.copy(S.p).sub(S.i).normalize(), n = S.c.crossVectors(along, across).normalize(); across.crossVectors(n, along);
+    S.m.makeBasis(along, across, n); S.q0.setFromRotationMatrix(S.m);
+    const d = E.J.flatDir, to = S.a.set(k ? -d[0] : d[0], d[1], d[2]).normalize(), side = S.b.set(k ? -1 : 1, 0, 0); if (d[2] < 0) side.negate();
+    const up = S.c.crossVectors(to, side).normalize(); side.crossVectors(up, to); S.m.makeBasis(to, side, up); S.q1.setFromRotationMatrix(S.m); E.stage.getWorldQuaternion(S.q2); S.q1.premultiply(S.q2);
+    S.q1.multiply(S.q0.invert());                                            // turn, in the world
+    b.getWorldQuaternion(S.q0); S.q1.multiply(S.q0); b.parent.getWorldQuaternion(S.q2); S.q1.premultiply(S.q2.invert());
+    b.quaternion.slerp(S.q1, fk); b.updateMatrixWorld(true); h.bent = true;
+  });
   // hands: relaxed curl at rest, closed grip when holding a bar or dumbbell
-  const want = GRIP.has(state.pose) ? 1 : 0.32;
-  glb.grip = (glb.grip ?? want) + (want - (glb.grip ?? want)) * 0.12;
+  const want = poseInfo(state.pose).grip ? 1 : E.J.flat ? 0.04 : 0.32;
+  glb.grip = (glb.grip ?? want) + (want - (glb.grip ?? want)) * (E.snap ? 1 : 0.12);
   const fq = scratch().qp;
   glb.fingers.forEach(f => {
     const amt = glb.grip * (f.thumb ? 0.5 : [0, 0.5, 1.15, 0.9][Math.min(3, f.seg)] || 0.8);
@@ -2853,6 +2856,8 @@ function computePose(name, p, t, F, rep = 0) {
     J.elL = [-bend, 0, 0]; J.elR = [-bend, 0, 0];
   };
   J.breath = br;
+  if (poseMove(J, name, p, t, F, rep, SEG)) return J;
+  name = String(name).split(/[:|]/)[0];
 
   switch (name) {
     case 'idle': {
@@ -3164,7 +3169,7 @@ function computePose(name, p, t, F, rep = 0) {
     }
     case 'burpee': { // stand → squat → plank → squat → jump with arms up
       const P = (n, q) => computePose(n, q, t, F, rep);
-      const seq = [P('ready', 0), P('squat', 0.5), P('hpress', 0), P('squat', 0.5), P('jack', 0.5)];
+      const seq = [P('ready', 0), P('squat', 0.5), P('pushup|bodyweight', 0), P('squat', 0.5), P('jack', 0.5)];
       const x = p * 4, i = Math.min(3, Math.floor(x)), f = 0.5 - 0.5 * Math.cos((x - i) * PI);
       Object.assign(J, blendPose(seq[i], seq[i + 1], f));
       if (i === 3) J.root[1] += Math.sin(f * PI) * 0.12;
@@ -3199,7 +3204,10 @@ function computePose(name, p, t, F, rep = 0) {
 /** Mix two poses (w = 0 → a, 1 → b). */
 function blendPose(a, b, w) {
   const J = blankPose();
+  if (w < 0.35 ? a.flat : w > 0.65 && b.flat) J.flat = a.flat || b.flat;
+  ['shL', 'shR', 'hipL', 'hipR'].forEach(k => { b[k] = [...b[k]]; nearTurn(b[k], a[k]); });
   for (const k of Object.keys(J)) {
+    if (k === 'flat') continue;
     if (Array.isArray(J[k])) J[k] = J[k].map((_, i) => lerp(a[k][i], b[k][i], w));
     else J[k] = lerp(a[k] || 0, b[k] || 0, w);
   }
@@ -3225,22 +3233,115 @@ function resize() {
 }
 
 
+/* ---------- equipment: benches, boxes and machines in the room, and what's in the hands ---------- */
+function makeGear() {
+  const M = (c, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0, ...o });
+  const mats = { pad: M(0x2a2830, { roughness: 0.55 }), steel: M(0x9aa1ad, { metalness: 0.85, roughness: 0.34 }), wood: M(0x7a5638, { roughness: 0.8 }), wall: M(0x3a3038, { roughness: 0.95 }), foam: M(0xff7a1a, { roughness: 0.8 }), plate: M(0x1b1c20, { roughness: 0.5, metalness: 0.25 }), band: M(0xff7a1a, { roughness: 0.7 }), accent: M(0xff7a1a, { roughness: 0.5 }) };
+  const root = new T.Group(); E.stage.add(root);
+  const cyl = new T.CylinderGeometry(1, 1, 1, 24), cube = new T.BoxGeometry(1, 1, 1), ball = new T.SphereGeometry(1, 24, 16);
+  const mesh = (g, m, parent = root) => { const o = new T.Mesh(g, m); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; parent.add(o); return o; };
+  const part = (parent, g, m, sx, sy, sz, x = 0, y = 0, z = 0, rz = 0) => { const o = mesh(g, m, parent); o.scale.set(sx, sy, sz); o.position.set(x, y, z); o.rotation.z = rz; return o; };
+  // bars and dumbbells lie along x
+  const barbell = new T.Group(); root.add(barbell);
+  part(barbell, cyl, mats.steel, 0.014, 1.75, 0.014, 0, 0, 0, PI / 2);
+  [1, -1].forEach(k => { part(barbell, cyl, mats.plate, 0.17, 0.035, 0.17, k * 0.68, 0, 0, PI / 2); part(barbell, cyl, mats.accent, 0.1, 0.03, 0.1, k * 0.715, 0, 0, PI / 2); part(barbell, cyl, mats.steel, 0.026, 0.05, 0.026, k * 0.75, 0, 0, PI / 2); });
+  const db = () => { const g = new T.Group(); root.add(g); part(g, cyl, mats.steel, 0.013, 0.15, 0.013, 0, 0, 0, PI / 2); [1, -1].forEach(k => { part(g, cyl, mats.plate, 0.05, 0.06, 0.05, k * 0.095, 0, 0, PI / 2); part(g, cyl, mats.accent, 0.03, 0.004, 0.03, k * 0.127, 0, 0, PI / 2); }); return g; };
+  const kb = () => { const g = new T.Group(); root.add(g); part(g, ball, mats.plate, 0.088, 0.088, 0.088, 0, -0.135, 0); part(g, cyl, mats.accent, 0.06, 0.01, 0.06, 0, -0.216, 0); part(g, cyl, mats.steel, 0.013, 0.11, 0.013, 0, 0, 0, PI / 2); [1, -1].forEach(k => part(g, cyl, mats.steel, 0.012, 0.09, 0.012, k * 0.052, -0.042, 0, k * 0.12)); return g; };
+  const disc = new T.Group(); root.add(disc); { const d = part(disc, cyl, mats.plate, 0.16, 0.035, 0.16); d.rotation.x = PI / 2; const e2 = part(disc, cyl, mats.accent, 0.05, 0.04, 0.05); e2.rotation.x = PI / 2; }
+  const wheel = new T.Group(); root.add(wheel); part(wheel, cyl, mats.plate, 0.09, 0.05, 0.09, 0, 0, 0, PI / 2); part(wheel, cyl, mats.steel, 0.012, 0.42, 0.012, 0, 0, 0, PI / 2); part(wheel, cyl, mats.accent, 0.04, 0.056, 0.04, 0, 0, 0, PI / 2);
+  const grip = new T.Group(); root.add(grip); part(grip, cyl, mats.steel, 0.013, 1, 0.013, 0, 0, 0, PI / 2);
+  const rope = new T.Mesh(new T.TorusGeometry(1, 0.006, 6, 40, PI), mats.accent); rope.frustumCulled = false; root.add(rope);
+  return { root, mats, cyl, cube, boxes: Array.from({ length: 9 }, () => mesh(cube, mats.pad)), lines: Array.from({ length: 2 }, () => mesh(cyl, mats.steel)), post: mesh(cube, mats.steel), bar: E.bar, barbell, dbs: [db(), db()], kbs: [kb(), kb()], ball: mesh(ball, mats.plate), disc, wheel, grip, rope,
+    P: [0, 1].map(() => ({ at: new T.Vector3(), axis: new T.Vector3(1, 0, 0) })), a: new T.Vector3(), b: new T.Vector3(), c: new T.Vector3(), q: new T.Quaternion(), X: new T.Vector3(1, 0, 0), Y: new T.Vector3(0, 1, 0) };
+}
+/** Where each palm is, and which way a handle runs through it (from the model's own knuckles). */
+function findPalms(glb) {
+  if (!glb.palmBones) {
+    const f = n => glb.fingers.find(x => x.bone.name.toLowerCase().replace(/[^a-z0-9]/g, '') === n)?.bone;
+    glb.palmBones = ['l', 'r'].map(s => {
+      const i1 = f(`finger21${s}`); let hd = i1; while (hd && !/^(wrist|hand)/i.test(hd.name)) hd = hd.parent && hd.parent.isBone ? hd.parent : null;
+      return { hd: hd || i1, i1, i2: f(`finger22${s}`), p1: f(`finger51${s}`), p2: f(`finger52${s}`) };
+    });
+  }
+}
+function readPalms(G) {
+  const glb = E.glb; findPalms(glb);
+  glb.palmBones.forEach((h, k) => {
+    const P = G.P[k]; if (!h.hd) return;
+    if (h.i1 && h.p1 && h.i2 && h.p2) {
+      h.i1.getWorldPosition(G.a); h.p1.getWorldPosition(G.b); P.axis.copy(G.a).sub(G.b);
+      P.at.copy(G.a).add(G.b); h.i2.getWorldPosition(G.c); P.at.add(G.c); h.p2.getWorldPosition(G.c); P.at.add(G.c).multiplyScalar(0.25);
+      h.hd.getWorldPosition(G.c); P.at.lerp(G.c, 0.12);
+    } else { h.hd.getWorldPosition(P.at); P.axis.set(1, 0, 0); }
+    G.c.copy(P.at).add(P.axis); E.stage.worldToLocal(P.at); E.stage.worldToLocal(G.c); P.axis.copy(G.c).sub(P.at).normalize();
+  });
+}
+function updateGear(p, rep, time) {
+  const info = state.mode === 'train' || E.forceGear ? gearFor(state.pose, state.paused ? p : p, rep) : null;
+  const G = E.gear; if (!G && !info) { E.bar.visible = false; return; }
+  const g = G || (E.gear = makeGear());
+  const show = (o, on) => { o.visible = !!on; return on; };
+  const held = info && E.glb ? info.held : null;
+  if (info && E.glb) readPalms(g);
+  const [L, R] = g.P, mid = g.a.copy(L.at).add(R.at).multiplyScalar(0.5).clone(), along = L.at.clone().sub(R.at), wide = along.length();
+  if (wide > 0.05) along.multiplyScalar(1 / wide); else along.set(1, 0, 0);
+  const lay = (o, at, axis) => { o.position.copy(at); o.quaternion.setFromUnitVectors(g.X, axis); };
+  g.boxes.forEach((m, i) => { const b = info && info.boxes[i]; if (!show(m, b)) return; m.material = g.mats[b.m] || g.mats.pad; m.position.set(...b.c); m.scale.set(...b.s); m.rotation.set(b.rx || 0, 0, 0); if (m.geometry !== (b.sh ? g.cyl : g.cube)) m.geometry = b.sh ? g.cyl : g.cube; if (b.sh === 'x') { m.scale.set(b.s[1] / 2, b.s[0], b.s[2] / 2); m.rotation.z = PI / 2; } else if (b.sh === 'y') m.scale.set(b.s[0] / 2, b.s[1], b.s[2] / 2); });
+  // hold a barbell level: hands lag a little, the bar should not see-saw
+  if (show(g.barbell, held === 'barbell')) { along.y *= 0.5; along.z *= 0.6; if (info.mid && wide < 0.2) along.set(1, 0, 0); lay(g.barbell, info.one ? (info.right ? R.at : L.at) : mid, info.one ? g.X : along.normalize()); }
+  [L, R].forEach((h, i) => {
+    const mine = !(info && info.one) || (info.right ? i === 1 : i === 0);
+    if (show(g.dbs[i], held === 'dumbbell' && (info.mid ? i === 0 : mine))) { if (info.mid) { g.dbs[0].position.copy(mid); g.dbs[0].quaternion.setFromUnitVectors(g.X, g.Y); } else lay(g.dbs[i], h.at, h.axis); }
+    if (show(g.kbs[i], held === 'kettlebell' && (info.mid ? i === 0 : mine) && !(state.pose.startsWith('swing') && i === 1))) { g.kbs[i].position.copy(info.mid || state.pose.startsWith('swing|') || /goblet/.test(state.pose) ? mid : h.at); g.kbs[i].rotation.set(0, 0, 0); if (!info.mid && !/goblet|swing/.test(state.pose)) { E.B[i ? 'elR' : 'elL'].getWorldPosition(g.b); E.stage.worldToLocal(g.b); const rise = clamp((h.at.y - g.b.y) * 6, 0, 1); g.kbs[i].rotation.set(0.5 * rise, 0, (i ? -1 : 1) * 1.0 * rise); } if (state.pose.startsWith('swing')) { const s = Math.atan2(g.kbs[i].position.z + 0.05, g.kbs[i].position.y - 0.3 > 0 ? 1.4 - Math.min(1.3, g.kbs[i].position.y) + 0.15 : 0.2); g.kbs[i].rotation.x = -clamp(s, -0.9, 1.35); } }
+  });
+  if (/goblet/.test(state.pose)) { g.kbs[1].visible = false; g.dbs[1].visible = false; if (held === 'dumbbell') { g.dbs[0].position.copy(mid); g.dbs[0].quaternion.setFromUnitVectors(g.X, g.Y); } }
+  if (show(g.ball, held === 'ball')) { g.ball.scale.setScalar(0.12); g.ball.position.copy(mid); }
+  if (show(g.disc, held === 'plate')) g.disc.position.copy(mid);
+  if (show(g.wheel, held === 'wheel')) lay(g.wheel, mid, along);
+  if (show(g.rope, info && info.rope)) { g.rope.position.copy(mid); g.rope.scale.set(wide / 2 || 0.4, 1.02, 1.02); g.rope.rotation.set(time * 2 * PI / 0.5, 0, 0); }
+  // cables and bands
+  const cable = held === 'cable' || held === 'band', ends = info && info.cables ? info.cables : cable && info.anchor ? (info.mid || info.barry || info.one ? [info.anchor] : [info.anchor, info.anchor]) : [];
+  if (show(g.grip, cable && info.barry)) { lay(g.grip, mid, along); g.grip.scale.x = wide + 0.16; }
+  g.lines.forEach((m, i) => {
+    if (!show(m, ends[i])) return;
+    const from = g.b.set(...ends[i]), to = info.mid || info.barry ? mid : (i || info.right ? R.at : L.at);
+    if (!info.cables && !info.mid && !info.barry && !info.one && Math.abs(from.x) > 0.3) from.x = Math.abs(from.x) * (i ? -1 : 1);
+    m.material = held === 'cable' ? g.mats.steel : g.mats.band;
+    const d = g.c.copy(to).sub(from), n = d.length(), th = held === 'cable' ? 0.005 : info.cables ? 0.02 : 0.009;
+    m.position.copy(from).addScaledVector(d, 0.5); m.scale.set(th, n, th); m.quaternion.setFromUnitVectors(g.Y, d.multiplyScalar(1 / (n || 1)));
+  });
+  if (show(g.post, held === 'cable' && info.anchor)) { const [x, y, z] = info.anchor, h = Math.max(1.0, y + 0.08), out = Math.hypot(x, z) || 1; g.post.scale.set(0.09, h, 0.09); if (Math.abs(x) < 0.3 && Math.abs(z) < 0.3) g.post.position.set(0, h / 2, -0.62); else g.post.position.set(x + x / out * 0.06, h / 2, z + z / out * 0.06); }   // straight overhead: the tower stands behind the seat
+  if (held === 'band' && !info.anchor && wide > 0.03) { const m = g.lines[0]; m.visible = true; m.material = g.mats.band; m.position.copy(mid); m.scale.set(0.009, wide, 0.009); m.quaternion.setFromUnitVectors(g.Y, along); }   // a band held between the hands
+  // pull-up bar: exactly where the hands are
+  if (show(g.bar, info && (info.bar || E.J.bar > 0.05) && E.glb)) { g.bar.position.set(0, mid.y, mid.z); if (/:one/.test(state.pose)) g.bar.position.set(0, L.at.y, L.at.z); g.bar.scale.set(1, 1.25, 1); }
+}
+
 /** Quick, rhythmic moves keep their own pace (seconds per rep). */
 const FAST_CYCLE = { cardio: 0.62, jack: 1.1, march: 1.2, carry: 1.2, climber: 0.75, burpee: 3.2, broadjump: 1.8, olift: 2.6 };
 function currentPhase(now) {
   const t = (state.paused ? state.pausedAt : now) - state.start;
-  const cyc = FAST_CYCLE[state.pose] || state.cycle;
+  const cyc = poseInfo(state.pose).cyc || state.cycle;
   const r = Math.max(0, t / 1000 / cyc);
+  if (E && E.fixPhase != null) return { p: E.fixPhase, t: 0, rep: 0 };
   return { p: r % 1, t: t / 1000, rep: Math.floor(r) };
 }
 
+/** The same rotation can be written several ways: use the one closest to where the joint is now, so limbs never spin round. */
+function nearTurn(a, c) {
+  const wrap = v => v.map((x, i) => x + 2 * PI * Math.round((c[i] - x) / (2 * PI))), far = v => Math.abs(v[0] - c[0]) + Math.abs(v[1] - c[1]) + Math.abs(v[2] - c[2]);
+  const p = wrap(a), q = wrap([a[0] + PI, PI - a[1], a[2] + PI]), best = far(q) < far(p) - 1e-6 ? q : p;
+  a[0] = best[0]; a[1] = best[1]; a[2] = best[2];
+}
 function applyJoints(J, k) {
   const C = E.J;
   const mix = (a, b) => { for (let i = 0; i < 3; i++) a[i] += (b[i] - a[i]) * k; };
-  BONES.forEach(b => { mix(C[b], J[b]); E.B[b].rotation.set(C[b][0], C[b][1], C[b][2]); });
+  BONES.forEach(b => { if (/^(sh|hip|pelvis)/.test(b)) nearTurn(J[b], C[b]); mix(C[b], J[b]); E.B[b].rotation.set(C[b][0], C[b][1], C[b][2]); });
   mix(C.root, J.root); mix(C.rootR, J.rootR);
   C.breath += (J.breath - C.breath) * k;
   C.bar += (J.bar - C.bar) * k;
+  C.shrug = (C.shrug || 0) + ((J.shrug || 0) - (C.shrug || 0)) * k;
+  C.flat = J.flat || null; C.flatK = (C.flatK || 0) + ((J.flat ? 1 : 0) - (C.flatK || 0)) * k; if (J.flat) C.flatDir = J.flat;
+  C.elev = J.elev ? (C.elev ? C.elev.map((v, i) => v + (J.elev[i] - v) * k) : [...J.elev]) : null;
   E.B.root.position.set(C.root[0], C.root[1], C.root[2]);
   E.B.root.rotation.set(C.rootR[0], C.rootR[1], C.rootR[2]);
 }
@@ -3264,10 +3365,9 @@ function frameTick() {
   const { p, t, rep } = currentPhase(now);
   if (!E.B) return;                                    // still loading: the picture stands in
   const target = computePose(state.pose, p, state.paused ? t : time, E.F, rep);
-  if (!E.J) { E.J = blankPose(); applyJoints(target, 1); } else applyJoints(target, 1 - Math.exp(-dt * (state.mode === 'train' ? 11 : 6)));
+  if (!E.J || E.snap) { E.J = E.J || blankPose(); applyJoints(target, 1); } else applyJoints(target, 1 - Math.exp(-dt * (state.mode === 'train' ? 11 : 6)));
   retargetGLB();
-  E.bar.visible = E.J.bar > 0.05;
-  E.bar.position.set(0, (0.98 + 0.53 + 0.68) * E.F.height, 0);
+  updateGear(p, rep, time);
 
   // yaw: auto-rotate on home, face the movement in training, inertia after drags
   if (!E.dragging) {
@@ -3277,9 +3377,9 @@ function frameTick() {
     if (state.mode === 'home' || state.mode === 'preview') {
       // no auto-spin: a still athlete costs nothing to show (drag to turn it)
     } else if (sinceDrag > 3500) {
-      const want = POSE_YAW[state.pose] ?? 0.3;
+      const want = poseInfo(state.pose).yaw ?? 0.3;
       let d = ((want - E.yaw) % (2 * PI) + 3 * PI) % (2 * PI) - PI;
-      E.yaw += d * (1 - Math.exp(-dt * 3));
+      E.yaw += E.snap ? d : d * (1 - Math.exp(-dt * 3));
     }
   }
   E.stage.rotation.y = E.yaw;
@@ -3301,7 +3401,7 @@ function frameTick() {
   const ww = Math.max(0.9, F2.x1 - F2.x0) * 1.12, hh = Math.max(1.1, F2.y1 - F2.y0) * 1.12;
   const tanH = Math.tan((E.camera.fov * PI) / 360);
   const dist = Math.max(hh / 2 / tanH, ww / 2 / (tanH * E.camera.aspect));
-  const kc = 1 - Math.exp(-dt * 3);
+  const kc = E.snap ? 1 : 1 - Math.exp(-dt * 3);       // snap: straight to the final view (used for checking pictures)
   // zoomed in: look where the user zoomed; zoomed back out: drift back to the whole body
   const room = Math.max(0, 1 - E.zoom) / (1 - ZOOM_MIN);
   E.panX = clamp(E.panX || 0, -ww * 0.5 * room, ww * 0.5 * room); E.panY = clamp(E.panY || 0, -hh * 0.5 * Math.min(1, room * 1.6), hh * 0.5 * Math.min(1, room * 1.6));   // zoomed in: can travel head to feet
@@ -3313,12 +3413,12 @@ function frameTick() {
   E.camera.position.set(E.camX, E.camY + 0.1, E.camZ + E.camDist);
   E.camera.lookAt(E.camX, E.camY, E.camZ);
   if (E.debugCam) { const d = E.debugCam; E.camera.position.set(d.x, d.y, d.z + d.dist); E.camera.lookAt(d.x, d.y, d.z); }
-  const ps = HORIZONTAL.has(state.pose) ? 1.45 : 1;
+  const ps = poseInfo(state.pose).floor ? 1.45 : 1;
   E.padScale += (ps - E.padScale) * kc;
   E.pad.scale.set(E.padScale, 1, E.padScale);
 
   // muscles: growth, definition, activation
-  const work = state.mode === 'train' && POSE_MUSCLES[state.pose];
+  const work = state.mode === 'train' && poseInfo(state.pose).mus;
   const m = smooth(p);
   let homeHi = null;
   if (state.mode === 'home' && state.callouts && !state.sel) {
@@ -3622,7 +3722,7 @@ export const athlete = {
       E.observed = el;
       E.io.observe(el);
       E.ro.observe(el);
-      if (state.mode !== 'home' && state.mode !== 'preview') E.yaw = POSE_YAW[state.pose] ?? 0.3;
+      if (state.mode !== 'home' && state.mode !== 'preview') E.yaw = poseInfo(state.pose).yaw ?? 0.3;
     }
     E.visible = true;
     E.layerRects = null;

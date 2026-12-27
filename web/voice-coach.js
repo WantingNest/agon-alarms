@@ -329,6 +329,11 @@ const ALIAS = { 'press ups': 'Push-ups', 'pushups': 'Push-ups', 'pullups': 'Pull
   'planks': 'Plank', 'plank hold': 'Plank', 'bodyweight squat': 'Bodyweight squats', 'db bench press': 'Dumbbell bench press',
   'rdl': 'Romanian deadlifts', 'rdls': 'Romanian deadlifts', 'ohp': 'Overhead press', 'military press': 'Overhead press',
   'farmers carry': 'Farmer carry', 'rear delt fly': 'Rear delt flyes', 'one arm row': 'Single-arm dumbbell rows', 'kettlebell one arm row': 'Kettlebell rows', 'marching': 'Marching', 'skipping': 'Jump rope', 'run': 'Running', 'jog': 'Jogging', 'bike': 'Cycling' };
+/** Only when the pack has this very exercise (not just a similar one). */
+function exactClip(name) {
+  const n = norm(String(name || '').replace(/\(.*?\)|[-–,:].*\b(each|per)\b.*$/gi, ' ').replace(/\bwarm-?up\b/gi, ' ')), s = stem(n);
+  return EX_BY.get(n) || ALIAS[n] || EX_BY.get(s) || ALIAS[s] || null;
+}
 export function exerciseClip(name) {
   name = String(name || '').replace(/\(.*?\)|[-–,:].*\b(each|per)\b.*$/gi, ' ').replace(/\bwarm-?up\b/gi, ' ');
   const n = norm(name);
@@ -378,7 +383,12 @@ export function charFor(key) {
   const k = CHARS[key] ? key : 'coach';
   return STUDIO.has(k) ? CHARS[k] : (ORIGINAL[k] || CHARS[k]);
 }
-const nm = (c, d) => { const e = exerciseClip(d.name); return e ? P.name(c, e) : null; };
+const spokenName = n => { const t = String(n || '').replace(/\(.*?\)/g, ' ').replace(/^\s*warm-?up\s*[:–-]\s*/i, '').replace(/[^\w\s'’&/-]/g, ' ').replace(/[/&]/g, ' and ').replace(/\s+/g, ' ').trim().slice(0, 60); return t && t[0].toUpperCase() + t.slice(1).toLowerCase(); };
+const nm = (c, d) => {
+  const e = exactClip(d.name); if (e) return P.name(c, e);
+  const own = P.name(c, spokenName(d.name)); if (extra.has(c.pack + '|' + own)) return own;      // fetched in this coach's voice
+  const near = exerciseClip(d.name); return near ? P.name(c, near) : null;
+};
 const work = (c, d) => {
   if (d.timed) { const k = nearest(SECS, +d.value); return k ? P.secs(c, k) : null; }
   const k = nearest(REPS, +d.value); return k ? P.reps(c, k) : null;
@@ -442,6 +452,31 @@ Object.values(CHARS).forEach(c => {
 /* ---- Player ---- */
 const packs = new Map();     // pack → Promise<{ index, bytes }>
 const decoded = new Map();   // pack|phrase → AudioBuffer
+const extra = new Map();     // exercise names that aren't in the pack, spoken by the same voice
+/** Get names the pack doesn't have, in this coach's own voice; kept on the phone for offline use. Never another voice. */
+export async function fetchNames(c, names, api) {
+  if (!ctx || !api) return;
+  const voice = (PACKS[c.pack] || {}).voice; if (!voice) return;
+  let store = null; try { store = await caches.open('agon-voices-app'); } catch { /* private mode: this session only */ }
+  for (const n of [...new Set(names)].filter(x => !exactClip(x)).slice(0, 14)) {
+    const text = P.name(c, spokenName(n)), key = c.pack + '|' + text; if (extra.has(key) || text.length > 200) continue;
+    const url = `${api}/speak?voice=${voice}&text=${encodeURIComponent(text)}`;
+    try {
+      let res = store && await store.match(url);
+      if (!res) { if (!navigator.onLine) continue; res = await fetch(url); if (!res.ok) { if (res.status === 503) return; continue; } if (store) store.put(url, res.clone()).catch(() => null); }
+      extra.set(key, level(trim(await ctx().decodeAudioData(await res.arrayBuffer()))));
+    } catch { /* the coach skips the name; it's on the screen */ }
+  }
+}
+/** Same loudness as the recorded packs. */
+function level(buf) {
+  const d = buf.getChannelData(0), w = 240, e = []; for (let i = 0; i + w <= d.length; i += w) { let q = 0; for (let k = 0; k < w; k++) q += d[i + k] ** 2; e.push(q / w); }
+  const top = Math.max(...e, 1e-9), v = e.filter(x => x > top * 0.04), rms = Math.sqrt(v.reduce((a, x) => a + x, 0) / (v.length || 1));
+  let pk = 0; for (let i = 0; i < d.length; i++) pk = Math.max(pk, Math.abs(d[i]));
+  const g = Math.min(0.16 / Math.max(rms, 1e-4), 0.92 / Math.max(pk, 1e-4));
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) { const x = buf.getChannelData(ch); for (let i = 0; i < x.length; i++) x[i] *= g; }
+  return buf;
+}
 let ctx = null, gen = 0, queue = Promise.resolve();
 export function initVoice(getCtx) { ctx = getCtx; }
 
@@ -460,6 +495,7 @@ export { has as hasPhrase };
 
 async function clip(pack, phrase) {
   const key = pack + '|' + phrase;
+  if (extra.has(key)) return extra.get(key);
   if (decoded.has(key)) return decoded.get(key);
   const { index, bytes } = await loadPack(pack);
   let at = index[phrase];
