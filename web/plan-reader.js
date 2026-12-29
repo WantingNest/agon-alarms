@@ -9,7 +9,7 @@ const DASH = /\s*[—–]\s*|\s+-\s+/;          // "Primer — Broad Jumps", "Da
 const clean = s => s.replace(/\s+/g, ' ').replace(/^[\s•*·▪►\-–—]+/, '').trim();
 
 /** "3 sets × 8 reps", "2 sets x 20–25 sec/hand", "5x5", "5 sets of 5" … */
-function readScheme(t) {
+export function readScheme(t) {
   const s = t.replace(/×/g, 'x').replace(/[–—]/g, '-');
   const m = s.match(/(\d+)\s*(?:sets?|rounds?)\s*(?:x|of)\s*(\d+)(?:\s*-\s*(\d+))?\s*(slow\s+)?(reps?|sec(?:onds?)?|s\b|min(?:utes?)?|m\b)?/i)
     || s.match(/\b(\d+)\s*x\s*(\d+)(?:\s*-\s*(\d+))?\s*(slow\s+)?(reps?|sec(?:onds?)?|s\b|min(?:utes?)?)?/i);

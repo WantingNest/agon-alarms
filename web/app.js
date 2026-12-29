@@ -30,12 +30,13 @@
 
 import { initLife, addLifeGoal } from './life-extension.js';
 import { EXERCISE_DB } from './exercise-db.js';
-import { LEVELS, LEVEL_KEYS, below, applyLevel, soreness, saveCheck, getChecks, calibration, soreCal, painNow, allowed } from './levels.js';
+import { kindOf, LEVELS, LEVEL_KEYS, below, applyLevel, soreness, saveCheck, getChecks, calibration, soreCal, painNow, allowed } from './levels.js';
 import { safetyFor, STOP_SIGNS, AFTER_HARD } from './safety.js';
 import { making, makingNow, coachScene } from './making.js';
 import * as posture from './posture.js';
 import { LINES, fetchLines, lineReady, fetchNames, cueFor, PACKS as VOICE_PACKS, charFor, lockerLine, initVoice, loadPack, warm as warmVoice, speak as speakPack, stop as stopVoice } from './voice-coach.js';
 import { readPlan } from './plan-reader.js';
+import { readRequest, COMMON } from './request-reader.js';
 import { account, authEnabled, loadClerk, syncFromClerk, saveUsername, savePhoto, removePhoto, signOut, mountAuthForm, clerkInstance, initials } from './auth.js';
 import { computeLevels, levelBand, fmtValue, NORMS, MAX_LEVEL } from './norms.js';
 import { athlete, tierOf, tierValue, poseForExercise, REGIONS, HOLO_COLORS, HI_COLORS, OUTFITS, LOOK_OPTIONS, DEFAULT_LOOK, HAIR_COLORS, ACC_COLORS } from './avatar.js';
@@ -649,9 +650,10 @@ function normalizeExercise(e) {
   if (!e || typeof e !== 'object') return null;
   const name = String(e.name || '').trim().slice(0, 60);
   if (!name) return null;
+  const own = { ...(e.asked && { asked: true }), ...(e.fixed && { fixed: true }) };     // asked for by name / with your own sets and reps
   const work_type = String(e.work_type || '').toLowerCase().startsWith('t') ? 'timed' : 'reps';
   let work_value = toInt(e.work_value, work_type === 'timed' ? 40 : 10);
-  work_value = work_type === 'timed' ? clamp(work_value, 5, 600) : clamp(work_value, 1, 100);
+  work_value = work_type === 'timed' ? clamp(work_value, 5, e.fixed ? 5400 : 600) : clamp(work_value, 1, e.fixed ? 300 : 100);
   return {
     name,
     sets: clamp(toInt(e.sets, 3), 1, 10),
@@ -660,7 +662,7 @@ function normalizeExercise(e) {
     suggested_weight: String(e.suggested_weight || '').trim().slice(0, 40) || 'Bodyweight',
     difficulty_rpe: clamp(toInt(e.difficulty_rpe, 7), 1, 10),
     coaching_cue: String(e.coaching_cue || '').trim().slice(0, 140),
-    rest_sec: clamp(toInt(e.rest_sec, 60), 0, 600),
+    rest_sec: clamp(toInt(e.rest_sec, 60), 0, 600), ...own,
   };
 }
 
@@ -878,9 +880,30 @@ function dbList() {
 function findExercise(n) { const k = String(n).trim().toLowerCase(); return LIB.find(x => x.n.toLowerCase() === k) || (dbList().find(x => x.item.n.toLowerCase() === k) || {}).item; }
 function dbNamed(t) {
   const text = plainName(t), out = [];
-  for (const { key, item } of dbList()) { const at = text.indexOf(key); if (at >= 0) out.push({ item, idx: at, len: key.length + 2 }); }
+  for (const { key, item } of dbList()) { const at = text.indexOf(key); if (at >= 0) out.push({ item, idx: at, len: key.length - 2 }); }
   return out;
 }
+let moveWords = null;
+/** Read a typed request: named exercises with your own numbers, and what you don't want. */
+function readAsk(text) {
+  moveWords ||= new Set([...EXERCISE_DB.map(e => e[0]), ...LIB.map(x => x.n), 'squat lunge press curl row raise fly plank dip sled landmine zercher archer diamond sissy cossack copenhagen nordic tempo pause paused deficit weighted banded wall ball'].join(' ').toLowerCase().split(/[^a-z'-]+/).flatMap(w => [w, w.replace(/s$/, ''), ...w.split('-')]).filter(w => w.length > 1));
+  return readRequest(text, { has: new Set([...profile.equipment, 'bodyweight']), known: dbNamed, words: moveWords });
+}
+/** Is this a stretch or a calm mobility drill? */
+const isCalm = n => !/warm-up|prep|circles/i.test(n) && (kindOf(n) === 'calm' || /stretch|mobility|child'?s pose|cat-?cow/i.test(n));
+/** Does the on-device AI's session match what was asked? Stretches nobody asked for are removed; a poor match returns null. */
+function fitsRequest(w, spec) {
+  if (!spec) return w;
+  if (spec.stretch !== 'only') w.exercises = w.exercises.filter(e => !isCalm(e.name) || (spec.stretch === 'end'));
+  else if (w.exercises.filter(e => isCalm(e.name)).length < w.exercises.length / 2) return null;
+  w.exercises = w.exercises.filter(e => !(spec.without || []).some(re => re.test(e.name)));
+  const main = w.exercises.filter(e => !/warm-up|prep|circles/i.test(e.name) && !isCalm(e.name));
+  if (spec.stretch !== 'only' && main.length < 3) return null;
+  const tests = SP_TARGETS.filter(([k]) => k !== 'mobility' && spec.targets && spec.targets.has(k)).map(t => t[2]);
+  if (tests.length && spec.stretch !== 'only') { const ok = main.filter(e => { const it = findExercise(e.name); return tests.some(f => f(it || { n: e.name, t: [] })) || (!it && spec.muscle && spec.muscle(e.name)); }).length; if (ok < main.length * 0.7) return null; }
+  w.estimated_minutes = estimateMinutes(w); return w;
+}
+
 /** Find exercises the user named. Longer keyword matches win ("goblet squat" beats "squat"). */
 function findNamedExercises(t) {
   const hits = [];
@@ -2905,7 +2928,7 @@ function afterCreate(sid) {
 }
 
 /** Shared generation: on-device AI when running, otherwise the rule engine. */
-async function generateSession({ aiPrompt, rulePrompt, ruleOpts, ruleBuild, category, rpe, level, minutes, statusEl, btn, post }) {
+async function generateSession({ exact, check, aiPrompt, rulePrompt, ruleOpts, ruleBuild, category, rpe, level, minutes, statusEl, btn, post }) {
   if (ai.busy) return;
   ai.busy = true; window.__agonAI = true;
   btn.disabled = true;
@@ -2914,7 +2937,7 @@ async function generateSession({ aiPrompt, rulePrompt, ruleOpts, ruleBuild, cate
   let w = null, src = 'quick';
   try {
   try {
-    if (ai.state === 'ready') {
+    if (ai.state === 'ready' && !exact) {
       statusEl.textContent = 'Compiling on-device…';
       let timer;
       const timeout = new Promise((_, no) => { timer = setTimeout(() => no(new Error('AI took too long')), 30000); });
@@ -2926,13 +2949,14 @@ async function generateSession({ aiPrompt, rulePrompt, ruleOpts, ruleBuild, cate
         try { localStorage.removeItem('agon_ai_starting'); } catch { /* ignore */ }
       }
       src = 'ai';
+      if (check && !(w = check(w))) { src = 'quick'; console.info('AI session did not match the request; building it with the rules'); }
     }
-  } catch (e) { console.warn('AI generation failed; using the rule engine', e); w = null; }
+  } catch (e) { src = 'quick'; console.warn('AI generation failed; using the rule engine', e); w = null; }
   if (!w) w = ruleBuild ? ruleBuild() : quickBuild(rulePrompt, profile, ruleOpts);
-  if (rpe) w.exercises.forEach(ex => { if (!/warm-up|prep|circles/i.test(ex.name)) ex.difficulty_rpe = rpe; });
+  if (rpe) w.exercises.forEach(ex => { if (!/warm-up|prep|circles/i.test(ex.name) && !isCalm(ex.name)) ex.difficulty_rpe = rpe; });
   const ans = await mk.done();
   if (level) useLevel(w, level, minutes || 0, ans);
-  else if (ans.energy === 'low' || ans.sore === 'very') { w.exercises.forEach(ex => { if (ex.sets > 1) ex.sets--; if (ans.sore === 'very') ex.difficulty_rpe = Math.min(ex.difficulty_rpe, 6); }); w.estimated_minutes = estimateMinutes(w); }
+  else if (ans.energy === 'low' || ans.sore === 'very') { w.exercises.forEach(ex => { if (ex.sets > 1 && !ex.fixed) ex.sets--; if (ans.sore === 'very') ex.difficulty_rpe = Math.min(ex.difficulty_rpe, 6); }); w.estimated_minutes = estimateMinutes(w); }
   w.category = category || sessionCategory(w);
   statusEl.textContent = src === 'ai' ? 'Compiled by the on-device AI.' : 'Compiled instantly by the Smart Rule Engine.';
   if (w._title) { w.session_title = w._title; delete w._title; }
@@ -3015,7 +3039,7 @@ function bindQuick() {
     generateSession({
       aiPrompt: `Target: ${labels}. Duration: ${q.dur} minutes. Intensity: RPE 8 (2 reps in reserve).`,
       rulePrompt: `${words} ${q.dur} minutes`,
-      ruleOpts: { rpe: 8 },
+      ruleOpts: { rpe: 8 }, check: w => fitsRequest(w, { stretch: 'no', targets: new Set(q.groups.has('full') ? [] : [...q.groups].flatMap(g => ({ push: ['chest', 'shoulders', 'arms'], pull: ['back', 'arms'], lower: ['legs', 'glutes'], core: ['core'], cardio: ['cardio'] })[g] || [])) }),
       category, rpe: 8, level: q.level, minutes: q.dur,
       statusEl: $('#q-status'), btn: $('#btn-q-gen'),
     });
@@ -3076,19 +3100,25 @@ function specificBuild(spec = { ...sp, notes: $('#sp-notes').value || '', title:
   const notes = ` ${(spec.notes || '').toLowerCase()} `;
   const minutes = sp.dur, circuit = sp.style === 'circuit' || isCircuitPrompt(notes);
   const avoidRes = SP_AVOID.filter(([k]) => sp.avoid.has(k)).map(a => a[2]);
-  const avoided = x => avoidRes.some(re => re.test(x.n));
+  const avoided = x => (spec.day === 'push' && /y-t|snow angel|rear delt|face pull/i.test(x.n)) || avoidRes.some(re => re.test(x.n)) || req.without.some(re => re.test(x.n)) || (spec.armOnly && x.t.includes(spec.armOnly === 'biceps' ? 'push' : 'pull') && /tricep|dip|curl|extension|kickback|skull|close/i.test(x.n));
   const avail = new Set([...sp.equip, 'bodyweight']);
   const byName = findExercise;
   // the user's own picks always stay (even if they'd normally be filtered), plus any exercise named in the notes
-  const must = [...(sp.mustItems || []), ...sp.must.map(n => byName(n) || { n, eq: 'bodyweight', t: [], c: 'Your pick: move with control.' }), ...findNamedExercises(notes)]
+  const req = spec.req || readAsk(notes), asked = (sp.skills || []).length ? [] : req.items, own = new Map(asked.map(a => [a.item.n, a]));
+  const must = [...(sp.mustItems || []), ...sp.must.map(n => byName(n) || (readAsk(n).items[0] || {}).item || { n, eq: 'bodyweight', t: [], c: 'Your pick: move with control.' }), ...asked.map(a => a.item)]
     .filter((x, i, a) => a.findIndex(y => y.n === x.n) === i);
+  const exact = !!spec.req && req.exact && asked.length > 0;            // you listed the exercises: nothing else gets added
   const targets = SP_TARGETS.filter(([k]) => sp.targets.has(k));
   const lanes = targets.length ? targets.map(t => t[2]) : [x => x.t.includes('push'), x => x.t.includes('pull'), x => x.t.includes('lower'), x => x.t.includes('core')];
-  const mobilityOnly = targets.length === 1 && targets[0][0] === 'mobility';
-  const count = (sp.skills || []).length ? must.length : Math.max(must.length, mobilityOnly ? clamp(Math.round(minutes / 3.5), 4, 9) : clamp(Math.round(minutes / (circuit ? 4.5 : 6.5)), 3, 9));
+  const mobilityOnly = !asked.length && targets.length === 1 && targets[0][0] === 'mobility';
+  const count = exact ? must.length : (sp.skills || []).length ? must.length : Math.max(must.length, mobilityOnly ? clamp(Math.round(minutes / 3.5), 4, 9) : clamp(Math.round(minutes / (circuit ? 4.5 : 6.5)), 3, 9));
   const pool = LIB.filter(x => avail.has(x.eq) && safeFor(x) && !avoided(x) && !x.t.includes('warmup') && !must.some(m => m.n === x.n)
-    && (sp.targets.has('mobility') || !x.t.includes('mobility')));
-  const lists = lanes.map(f => shuffle(pool.filter(f)));
+    && (mobilityOnly || !x.t.includes('mobility')));
+  // when the short list can't fill a body part, take well-known moves for it from the big list
+  const extra = i => COMMON.map(c => ({ n: c.n, eq: c.eqs.find(e => avail.has(e)), t: c.t, k: [], load: c.load, mode: c.mode })).filter(x => x.eq && lanes[i](x) && !/skull|front raise|leg curl|muscle-up|pistol|^squat$/i.test(x.n) && safeFor(x) && !avoided(x) && !pool.some(l => l.n.replace(/^(barbell|dumbbell) /i, '') === x.n.replace(/^(barbell|dumbbell) /i, '')) && !must.some(m => m.n === x.n));
+  let lists = lanes.map(f => shuffle(pool.filter(f)));
+  if (mobilityOnly && spec.stretchFor) { const mine = EXERCISE_DB.filter(e => e[3] === 's' && spec.stretchFor.includes(e[2]) && !/smr|ball|chair|partner|table/i.test(e[0])).map(e => findExercise(e[0])).filter(Boolean); if (mine.length) lists = [[...shuffle(mine), ...lists[0]]]; }
+  else if (!exact && targets.length) lists = lists.map((l, i) => (l.length < Math.ceil(count / targets.length) ? [...l, ...shuffle(extra(i)).sort((a, b) => /fly/i.test(b.n) - /fly/i.test(a.n)).slice(0, 4)] : l));
   const chosen = [...must];
   for (let round = 0; chosen.length < count && round < 12; round++) {
     let added = false;
@@ -3098,13 +3128,14 @@ function specificBuild(spec = { ...sp, notes: $('#sp-notes').value || '', title:
     }
     if (!added) break;
   }
-  if (chosen.length < Math.min(3, count)) chosen.push(...shuffle(pool.filter(x => !chosen.includes(x))).slice(0, 3 - chosen.length));
-  const picks = [...chosen].sort((a, b) => (isCompound(b.n) ? 1 : 0) - (isCompound(a.n) ? 1 : 0));
+  if (!exact && chosen.length < Math.min(3, count)) chosen.push(...shuffle(pool.filter(x => !chosen.includes(x))).slice(0, 3 - chosen.length));
+  const picks = exact ? chosen : [...chosen].sort((a, b) => (isCompound(b.n) ? 1 : 0) - (isCompound(a.n) ? 1 : 0));      // your own list keeps your order
+  if (req.stretch === 'end' && !mobilityOnly) picks.push(...shuffle(LIB.filter(x => x.t.includes('mobility') && x.n !== 'Deep Squat Hold')).slice(0, 2));
   const rpe = Math.min(rpeCap(), sp.rpe);
   const goalStyle = sp.style === 'auto' ? ({ strength: 'strength', muscle: 'muscle', fatloss: 'endurance' })[profile.goal] || 'muscle' : sp.style;
-  const restSec = matchInt(notes, /(\d+)\s*(?:s|secs?|seconds?)\s*(?:of\s*)?(?:rest|off|break)\b/) ?? matchInt(notes, /\brest\s*(?:for\s*)?(\d+)\s*(?:s|secs?|seconds?)\b/);
+  const restSec = matchInt(notes, /(\d+)\s*(?:s|secs?|seconds?)\s*(?:of\s*)?(?:rest|off|break)\b/) ?? matchInt(notes, /\brest\s*(?:for\s*)?(\d+)\s*(?:s|secs?|seconds?)\b/) ?? (circuit ? matchInt(notes, /\b\d{2}\s*\/\s*(\d{1,2})\b/) : null);
   const exercises = picks.map(item => {
-    const comp = isCompound(item.n), timed = circuit || item.mode === 'timed' || mobilityOnly;
+    const comp = isCompound(item.n), timed = circuit || item.mode === 'timed' || mobilityOnly, calm = item.t.includes('mobility'), mine = own.get(item.n) || {};
     const scheme = {
       strength: { reps: comp ? 5 : 8, sets: comp ? 5 : 3, rest: comp ? 150 : 75 },
       muscle: { reps: comp ? 8 : 12, sets: 3, rest: comp ? 90 : 60 },
@@ -3114,29 +3145,31 @@ function specificBuild(spec = { ...sp, notes: $('#sp-notes').value || '', title:
       power: { reps: 4, sets: 4, rest: 120, hold: 15 },      // explosive and fresh: few reps, long rest
     }[circuit ? 'circuit' : goalStyle] || { reps: 10, sets: 3, rest: 75 };
     return {
-      name: item.n, sets: mobilityOnly ? 1 : scheme.sets,
-      work_type: timed ? 'timed' : 'reps',
-      work_value: timed ? (mobilityOnly ? 45 : circuit ? 40 : scheme.hold || 30) : scheme.reps,
-      suggested_weight: suggestWeight(item, profile.level, profile.unit),
-      difficulty_rpe: mobilityOnly ? 4 : rpe, coaching_cue: item.c || 'Move with control.',
+      name: item.n, sets: mine.sets || (mine.value && (mine.timed ? mine.value >= 180 : mine.value >= 25) ? 1 : 0) || (mobilityOnly || calm ? 1 : scheme.sets), asked: own.has(item.n) || undefined, fixed: !!(mine.sets || mine.value) || undefined,
+      work_type: mine.value != null ? (mine.timed ? 'timed' : 'reps') : timed ? 'timed' : 'reps',
+      work_value: mine.value ?? (timed ? (mobilityOnly || calm ? 45 : circuit ? 40 : /^(run|exercise bike|rowing machine)$/i.test(item.n) ? 300 : scheme.hold || 30) : /muscle-up|archer|pistol|handstand push|one-arm (push|pull)/i.test(item.n) ? Math.min(5, scheme.reps) : scheme.reps),
+      suggested_weight: mine.weight || suggestWeight(item, profile.level, profile.unit),
+      difficulty_rpe: mobilityOnly || calm ? 4 : rpe, coaching_cue: item.c || cueFor(item.n, charOf()) || 'Move with control.',
       rest_sec: restSec ?? (timed && !circuit ? (scheme.hold ? 60 : 20) : scheme.rest),
     };
   });
-  if (!mobilityOnly && minutes >= 20) {
+  if (!mobilityOnly && minutes >= 20 && !/\b(?:no|without|skip)\b[^.,;]*warm/.test(notes) && !/warm/i.test(picks[0]?.n || '')) {
     const quiet = sp.avoid.has('jumping') || sp.avoid.has('noisy') || sp.avoid.has('knees');
     const [wn, wc] = spec.warm || (quiet ? ['Marching Warm-Up', 'March in place, swing the arms, breathe.'] : ['Jumping Jack Warm-Up', 'Easy pace, raise your temperature.']);
     exercises.unshift({ name: wn, sets: 1, work_type: 'timed', work_value: 60, suggested_weight: 'Bodyweight', difficulty_rpe: 4, coaching_cue: wc, rest_sec: 15 });
   }
   const keys = targets.map(t => t[0]);
   const upper = ['chest', 'back', 'shoulders', 'arms'].every(k => keys.includes(k));
-  const label = mobilityOnly ? 'Mobility' : upper ? ['Upper Body', ...targets.filter(t => !['chest', 'back', 'shoulders', 'arms'].includes(t[0])).map(t => t[1])].join(' + ')
+  const label = mobilityOnly ? 'Mobility' : spec.day ? (spec.day === 'push' ? 'Push' : 'Pull') : upper ? ['Upper Body', ...targets.filter(t => !['chest', 'back', 'shoulders', 'arms'].includes(t[0])).map(t => t[1])].join(' + ')
     : targets.length > 3 ? `${targets.slice(0, 2).map(t => t[1]).join(' + ')} + more` : targets.length ? targets.map(t => t[1]).join(' + ') : sp.must.length ? 'Your Picks' : 'Full Body';
-  const w = normalizeWorkout({ session_title: mobilityOnly ? 'Mobility & Recovery' : `${label} · ${SP_STYLE[circuit ? 'circuit' : goalStyle][0]}`, exercises }, { circuit });
+  const list = asked.map(a => a.item.n), named = list.length > 1 ? `${list.slice(0, list.length > 3 ? 2 : -1).join(', ')} ${list.length > 3 ? `+ ${list.length - 2} more` : `& ${list.at(-1)}`}` : list[0];
+  const w = normalizeWorkout({ session_title: exact ? named : mobilityOnly ? 'Mobility & Recovery' : `${label} · ${SP_STYLE[circuit ? 'circuit' : goalStyle][0]}`, exercises }, { circuit });
   const main = w.exercises.filter(e => !/warm-up|prep|circles/i.test(e.name));
-  for (let i = 0; i < 12 && main.length; i++) {
-    const est = estimateMinutes(w);
-    if (est < minutes * 0.88 && main[0].sets < 6) main.forEach(e => e.sets++);
-    else if (est > minutes * 1.12 && main[0].sets > 1) main.forEach(e => e.sets--);
+  const free = main.filter(e => !e.fixed && !isCalm(e.name)), most = exact ? 5 : 6;
+  for (let i = 0; i < 12 && (mobilityOnly ? main : free).length && !(exact && !spec.saidTime); i++) {
+    const est = estimateMinutes(w), main = mobilityOnly ? w.exercises : free;
+    if (est < minutes * 0.88 && main[0].sets < (mobilityOnly ? 2 : most)) main.forEach(e => e.sets++);
+    else if (est > minutes * 1.12 && main[0].sets > (exact ? 2 : 1)) main.forEach(e => e.sets--);
     else break;
   }
   w.estimated_minutes = estimateMinutes(w);
@@ -3314,35 +3347,45 @@ function goalFor(spec, g = null) {
 }
 /** "Describe it": turn plain words into Build-it-your-way choices, so a description gets a full, sensible session. */
 function describeSpec(text) {
-  const t = ` ${text.toLowerCase()} `;
-  const has = re => re.test(t);
+  const t = ` ${text.toLowerCase()} `, req = readAsk(text);
+  // body parts and goals come only from what you DO want, and not from inside exercise names ("leg press", "split squat")
+  let yes = req.text; for (const a of req.items) yes = yes.replace(new RegExp(a.item.n.toLowerCase().split(/[^a-z]+/).filter(w => w.length > 2).join('|') || '$^', 'g'), ' ');
+  const has = re => re.test(yes);
   const targets = new Set();
   [['chest', /\b(chest|pecs?|bench)\b/], ['shoulders', /\b(shoulders?|delts?)\b/], ['back', /\b(back|lats?|pull(?!-?ups?))\b/], ['arms', /\b(arms?|biceps?|triceps?|guns)\b/],
    ['legs', /\b(legs?|quads?|hamstrings?|calves|lower body)\b/], ['glutes', /\b(glutes?|booty|hips?)\b/], ['core', /\b(core|abs?|abdominals?|obliques?)\b/],
-   ['cardio', /\b(cardio|hiit|conditioning|sweat|fat ?burn|metcon)\b/], ['grip', /\bgrip\b/], ['mobility', /\b(mobility|stretch\w*|recovery|yoga)\b/]]
+   ['cardio', /\b(cardio|hiit|conditioning|sweat|fat ?burn|metcon)\b/], ['grip', /\bgrip\b/]]
     .forEach(([k, re]) => { if (has(re)) targets.add(k); });
   if (has(/\bupper body\b/)) ['chest', 'back', 'shoulders', 'arms'].forEach(k => targets.add(k));
-  if (has(/\bpush\b(?![- ]?ups?)/)) ['chest', 'shoulders'].forEach(k => targets.add(k));
+  const day = has(/\bpush\b(?![- ]?ups?)/) && !has(/\bpull\b/) ? 'push' : has(/\bpull\b(?![- ]?ups?)/) && !has(/\bpush\b/) ? 'pull' : null;
+  if (has(/\bpush\b(?![- ]?ups?)/)) ['chest', 'shoulders', 'arms'].forEach(k => targets.add(k));
+  if (day === 'pull') targets.add('arms');
   if (has(/\bsix[- ]?pack\b|\bflat stomach\b/)) targets.add('core');
   if (has(/\b(lose|losing|burn)\s+(weight|fat)|\blean(er)? out\b|\bget lean\b/)) targets.add('cardio');
   if (has(/\bbigger\s+arms\b/)) targets.add('arms');
   if (has(/full[- ]?body|total body/)) targets.clear();
+  if (has(/\bpull(?!-?ups?|down)\b/)) targets.add('back');
+  if (req.stretch === 'only') { targets.clear(); targets.add('mobility'); }
   // goals: strong skills count on their own; everyday words (run, pull-ups…) only when said as a goal
-  const wantsGoal = GOAL_WORDS.test(t), STRONG = /One-Arm|Muscle|Pistol|Handstand|Core Skill|Flexibility|Jump/;
+  const strict = /\b(?:be able to|learn|get (?:better|good) at|train(?:ing)? for|prep\w* for|goal|my first|work(?:ing)? towards?|so (?:that )?i can)\b/.test(yes);
+  const wantsGoal = GOAL_WORDS.test(yes), STRONG = /One-Arm|Muscle|Pistol|Handstand|Core Skill|Flexibility|Jump/;
   let skills = [];
+  // a list of exercises is a workout, not a life goal, so it never gets swapped for a training programme
+  const listed = req.items.length > 1 && !(strict && req.items.every(a => GOALS_KB.some(g => g.re.test(a.item.n.toLowerCase()))));
   for (const g of GOALS_KB) {
-    if (skills.length >= 2 || !g.re.test(t) || !(wantsGoal || STRONG.test(g.name))) continue;
+    if (listed || (req.items.length === 1 && !strict && !STRONG.test(g.name)) || (g.name === 'Flexibility' && req.stretch !== 'only' && !/\bsplits\b/.test(yes))) continue;
+    if (skills.length >= 2 || !g.re.test(req.text) || !(wantsGoal || STRONG.test(g.name))) continue;
     if (skills.some(x => x.targets.join() === g.targets.join() && /One-Arm|Muscle/.test(x.name))) continue;   // "one-arm pull-up" isn't also "pull-ups"
     if (g.name === 'Sport Performance' && skills.length) continue;                                             // "dunk a basketball" is a jump goal
     skills.push(g);
   }
-  const goalText = (t.match(/(?:be able to|want to|learn to|get better at|get good at|train for|prepare for|prep for|so i can|work towards?|aim to|goal(?: is)?(?: to)?)\s+([^.,;!?]{3,60})/) || [])[1];
-  const generic = wantsGoal && !skills.length && goalText ? { name: 'Your Goal', generic: true, targets: [], warm: null, weeks: [12, 8, 6], d: null,
+  const goalText = listed ? '' : (yes.match(/(?:be able to|want to|learn to|get better at|get good at|train for|prepare for|prep for|so i can|work towards?|aim to|goal(?: is)?(?: to)?)\s+([^.,;!?]{3,60})/) || [])[1];
+  const generic = wantsGoal && !skills.length && !req.items.length && goalText && strict ? { name: 'Your Goal', generic: true, targets: [], warm: null, weeks: [12, 8, 6], d: null,
     steps: ['Test where you are today', 'Week 3: first check-in', 'Halfway there', 'Goal reached'] } : null;
   skills.forEach(k => k.targets.forEach(x => targets.add(x)));
   const avoid = new Set();
   const neg = '(?:no|avoid|without|skip|not?|zero)\\s+(?:any\\s+)?';
-  [['jumping', 'jump\\w*|plyo\\w*|burpees?'], ['overhead', 'overhead\\w*'], ['floor', 'floor\\w*|lying|planks?'], ['knees', 'knee\\w*|squats?|lunges?'],
+  [['jumping', 'jump\\w*|plyo\\w*|burpees?'], ['overhead', 'overhead\\w*'], ['floor', 'floor\\w*|lying|planks?'], ['knees', 'knee\\w*'],
    ['back', '(?:lower[- ]?)?back(?: load)?|deadlifts?'], ['noisy', 'noise|noisy']]
     .forEach(([k, w]) => { if (new RegExp(neg + '(?:' + w + ')').test(t)) avoid.add(k); });
   if (has(/\b(quiet|apartment|downstairs neighbou?rs?)\b/)) { avoid.add('noisy'); avoid.add('jumping'); }
@@ -3354,19 +3397,21 @@ function describeSpec(text) {
   const level = skillLevel(skills[0]);
   const drills = skills.flatMap(k => k.d[level].slice(0, per)).map(resolve).filter(Boolean);
   // a skill's own name ("one-arm push-up") isn't a request for the plain exercise: its progressions replace it
-  const must = skills.length ? [] : findNamedExercises(t).filter(x => !SP_AVOID.some(([k, , re]) => avoid.has(k) && re.test(x.n))).map(x => x.n);
   const kind = skills.length ? skills[0].kind : null;
   const style = kind && kind !== 'mobility' ? kind : has(/\b(circuit|rounds?|tabata|emom|hiit|amrap)\b/) ? 'circuit' : has(/\b(strength|heavy|max|power|low reps?)\b/) ? 'strength'
     : has(/\b(endurance|high reps?|light|toning|tone)\b/) ? 'endurance' : has(/\b(muscle|hypertrophy|pump|bulk|size|build)\b/) ? 'muscle' : 'auto';
   const rpeM = t.match(/\brpe\s*(\d{1,2})\b/);
   const rpe = rpeM ? clamp(+rpeM[1], 6, 10) : has(/\b(brutal|max(?:imum)?|all out|destroy)\b/) ? 9 : has(/\b(hard|intense|heavy|tough)\b/) ? 8
     : has(/\b(easy|light|gentle|recovery|beginner)\b/) ? 6 : 7;
-  const dur = clamp(matchInt(t, /(\d+)\s*-?\s*(?:min|mins|minutes?)\b/) || (matchInt(t, /(\d+(?:\.\d)?)\s*(?:h|hr|hours?)\b/) || 0) * 60 || profile.duration || 45, 10, 120);
+  const saidTime = /(\d+)\s*-?\s*(?:min|mins|minutes?|h|hr|hours?)\b/.test(req.durText);
+  const armOnly = /\bbiceps?\b/.test(yes) && !/\b(triceps?|arms?)\b/.test(yes) ? 'biceps' : /\btriceps?\b/.test(yes) && !/\b(biceps?|arms?)\b/.test(yes) ? 'triceps' : day === 'push' ? 'triceps' : day === 'pull' ? 'biceps' : null;
+  const stretchFor = [['hamstring', 'hamstrings'], ['quad', 'quadriceps'], ['cal(?:f|ves)', 'calves'], ['glute|hip', 'glutes'], ['back', 'lower back'], ['shoulder', 'shoulders'], ['chest', 'chest'], ['neck', 'neck'], ['leg', 'hamstrings'], ['leg', 'quadriceps']].filter(([w]) => new RegExp(`\\b(?:${w})`).test(yes)).map(x => x[1]);
+  const dur = clamp(matchInt(req.durText, /(\d+)\s*-?\s*(?:min|mins|minutes?)\b/) || (matchInt(t, /(\d+(?:\.\d)?)\s*(?:h|hr|hours?)\b/) || 0) * 60 || profile.duration || 45, 10, 120);
   const warm = skills.length ? SKILL_WARM[skills[0].warm] : null;
   const lvlName = ['Beginner', 'Intermediate', 'Advanced'][level];
   const title = skills.length ? `${skills.map(k => k.name).join(' & ')} · ${lvlName}` : generic ? `Prep: ${goalText.replace(/^\w/, c => c.toUpperCase())}`.slice(0, 60) : '';
   const goals = skills.length ? skills : generic ? [generic] : [];
-  return { must, mustItems: drills, warm, skills: skills.map(k => k.name), goals, kind, level, goalText: goalText ? goalText.replace(/^(?:be able to|learn to|to)\s+/, '').trim().replace(/^\w/, c => c.toUpperCase()) : '', targets, avoid, equip: new Set(profile.equipment.filter(e => e !== 'other')), style, dur, rpe, notes: skills.length ? '' : text, title };
+  return { req, saidTime, day, armOnly, stretchFor: stretchFor.length ? stretchFor : null, must: [], mustItems: drills, warm, skills: skills.map(k => k.name), goals, kind, level, goalText: goalText ? goalText.replace(/^(?:be able to|learn to|to)\s+/, '').trim().replace(/^\w/, c => c.toUpperCase()) : '', targets, avoid, equip: new Set(profile.equipment.filter(e => e !== 'other')), style, dur, rpe, notes: skills.length ? '' : text, title };
 }
 
 function bindSpecific() {
@@ -3376,7 +3421,7 @@ function bindSpecific() {
     e.preventDefault();
     const v = $('#sp-must-in').value.trim();
     if (!v) return;
-    const hit = LIB.find(x => x.n.toLowerCase() === v.toLowerCase()) || findNamedExercises(` ${v.toLowerCase()} `)[0];
+    const hit = LIB.find(x => x.n.toLowerCase() === v.toLowerCase()) || (readAsk(v).items[0] || {}).item;
     const name = hit ? hit.n : v.replace(/\b\w/g, c => c.toUpperCase());
     if (!sp.must.includes(name) && sp.must.length < 9) sp.must.push(name);
     $('#sp-must-in').value = ''; renderSpecific();
@@ -3407,6 +3452,7 @@ function bindSpecific() {
       'Fill in everything not specified to suit the athlete.',
     ].filter(Boolean).join(' ');
     generateSession({
+      exact: sp.must.length > 0 || readAsk($('#sp-notes').value).items.length > 0, check: w => { const a = readAsk($('#sp-notes').value); return fitsRequest(w, { targets: sp.targets, without: a.without, stretch: sp.targets.has('mobility') ? (sp.targets.size === 1 ? 'only' : 'end') : a.stretch }); },
       aiPrompt: parts, ruleBuild: specificBuild, rpe: 8, level: sp.level, minutes: sp.dur, category: null,
       statusEl: $('#sp-status'), btn: $('#btn-sp-gen'),
     });
@@ -3424,7 +3470,8 @@ function buildFromPlan(plan) {
     const raw = { session_title: `${plan.title || 'My plan'}${d === 'all' ? '' : ` · Day ${d}`}`, exercises: list.map(e => ({ ...e })) };
     const w = normalizeWorkout(raw);
     // keep what you wrote; only the safety filter for your injuries/limits applies
-    makeSafe(w);
+    const before = w.exercises.map(x => x.name); makeSafe(w);
+    const gone = before.filter(n => !w.exercises.some(x => x.name === n)); if (gone.length) setTimeout(() => toast(`Left out because of your health notes: ${gone.join(', ')}`, 6000), 1200);
     if (tips && w.exercises[0]) w.exercises[0].coaching_cue = (w.exercises[0].coaching_cue + tips).trim();
     w.category = sessionCategory(w);
     ids.push(upsertSession(w, 'custom'));   // your own plan: kept like a session you made yourself
@@ -3441,7 +3488,10 @@ function bindCustom() {
     const text = $('#c-prompt').value.trim();
     if (!text) { toast('Describe your constraints first'); $('#c-prompt').focus(); return; }
     // a written plan (exercises with sets × reps): take it exactly as written
-    try { const plan = readPlan(text); if (plan) { buildFromPlan(plan); return; } } catch (e) { console.warn('plan reader', e); }
+    try {
+      const plan = readPlan(text), days = plan ? Object.values(plan.days) : [];
+      if (plan && (days.length > 1 || days[0].length >= readAsk(text).items.length)) { buildFromPlan(plan); return; }
+    } catch (e) { console.warn('plan reader', e); }
     const rpeM = text.match(/\brpe\s*(\d{1,2})\b/i);
     const rpe = rpeM ? clamp(+rpeM[1], 1, 10) : null;
     const spec = describeSpec(text);
@@ -3451,17 +3501,20 @@ function bindCustom() {
       : ' Fill in anything not stated with the most effective exercises for it.';
     // the session tells you how to scale every exercise; a goal (asked for, or one to work towards) goes on the calendar
     const post = w => {
+      const risky = w.exercises.filter(x => x.asked && !safeFor({ n: x.name })).map(x => x.name);
+      if (risky.length) setTimeout(() => toast(`You asked for ${risky.join(', ')}, but your health notes say to avoid that kind of move. Skip it if anything hurts.`, 7000), 1200);
       addScaling(w);
       const plan = spec.goals.length && GOAL_PLAN[spec.goals[0].kind || 'muscle'];
       const first = w.exercises.find(x => !/warm-up|prep|circles/i.test(x.name));
       if (plan && first) first.coaching_cue += ` Next time: ${plan.prog}`;
-      const gs = spec.goals.length ? spec.goals.map(g => goalFor(spec, g)) : [goalFor(spec)];
+      const gs = spec.goals.length ? spec.goals.map(g => goalFor(spec, g)) : spec.req.items.length ? [] : [goalFor(spec)];
       const added = gs.map(g => addLifeGoal(g)).filter(Boolean);
       if (added.length) setTimeout(() => toast(`${spec.goals.length ? 'Goal' : 'Something to work towards'} added to your calendar: ${added[0].title}`, 4200), 900);
     };
     const lv = rpe ? null : /\bimpossible\b|(beyond|past) (my )?(failure|limits?)/i.test(text) ? 'impossible' : /\b(brutal|destroy|all out|sore)\b|\b(level|very|really|super) hard\b|\bhard (session|workout|level)\b/i.test(text) ? 'hard'
       : /\b(to|till|until) failure\b/i.test(text) ? 'inter' : /\b(easy|gentle|light) (session|workout|day|level)\b|\b(make it|keep it|something) (easy|light|gentle)\b/i.test(text) ? 'easy' : null;
-    generateSession({ aiPrompt: text + hint, post, ruleBuild: () => specificBuild(spec), category: null, rpe: rpe || (lv ? 8 : spec.rpe), level: lv, minutes: spec.dur, statusEl: $('#c-status'), btn: $('#btn-c-gen') });
+    // exercises you named are built exactly by the reader; the AI only fills in open requests, and its answer is checked
+    generateSession({ exact: spec.req.items.length > 0 && !spec.skills.length, check: w => fitsRequest(w, { ...spec, stretch: spec.req.stretch, without: spec.req.without }), aiPrompt: text + hint, post, ruleBuild: () => specificBuild(spec), category: null, rpe: rpe || (lv ? 8 : spec.rpe), level: lv, minutes: spec.dur, statusEl: $('#c-status'), btn: $('#btn-c-gen') });
   });
 }
 

@@ -399,6 +399,7 @@ const FIX = { 'devil press': 'burpee', 'man maker': 'burpee', 'man makers': 'bur
   'chair squat': 'bsquat:box', 'narrow stance squats': 'bsquat', 'kneeling jump squat': 'jumpsquat', 'suspended push up': 'pushup', 'barbell shrug behind the back': 'shrug:back', 'smith machine behind the back shrug': 'shrug:back', 'front leg raises': 'legswing', 'spell caster': 'twiststand', 'car drivers': 'frontraise', 'yoke walk': 'walk:yoke|barbell', 'crunch hands overhead': 'crunch2:reach', 'crunch legs on exercise ball': 'crunch2:legsup', 'double kettlebell windmill': 'windmill', 'floor glute ham raise': 'nordic', 'one arm overhead kettlebell squats': 'bsquat:ohead', 'windmills': 'toetap', 'standing pelvic tilt': 'hipcircle', 'cable seated lateral raise': 'raise:seated', 'lying supine dumbbell curl': 'curl2:incline', 'lunge sprint': 'splitjump', 'scapular pull up': 'hang2', 'overhead triceps': 'tristretch', 'rear leg raises': 'hipabd:back', 'side leg raises': 'hipabd', 'mountain climber': 'climber2', 'worlds greatest stretch': 'greatest', 'thoracic rotation': 'greatest', 'step out burpee': 'burpee' };
 const rule = n => {
   const f = FIX[n.trim()]; if (f) return f;
+  if (/\bwall[ -]?sits?\b/.test(n)) return 'wallsit';
   if (/chin\b.*\btucks?\b|neck retraction/.test(n) && !/knee|roll/.test(n)) return 'necktilt:tuck';
   if (/\bneck\b.*\b(stretch|tilt)|side neck/.test(n)) return 'necktilt';
   const hit = list => { const r = list.find(x => x[0].test(n)); return r && r[1]; };

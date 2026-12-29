@@ -38,6 +38,7 @@ export function applyLevel(w, key, { baseline, cal = 1, minutes = 0, estimate, f
   for (const ex of w.exercises) {
     const kind = kindOf(ex.name); delete ex.how; delete ex.slack;
     if (kind === 'calm' || ex.difficulty_rpe <= 4) continue;
+    if (ex.fixed) { ex.difficulty_rpe = Math.min(L.rpe, kind === 'guard' ? 9 : 10); continue; }        // your own sets and reps stay as you wrote them
     main.push(ex);
     const timed = ex.work_type === 'timed', max = predictMax(ex, baseline, cal), u = timed ? 's' : '';
     ex.difficulty_rpe = L.rpe;
@@ -65,7 +66,7 @@ export function applyLevel(w, key, { baseline, cal = 1, minutes = 0, estimate, f
   if (fewer) main.forEach(ex => { if (ex.sets > 1) ex.sets--; });
   if (minutes && estimate) for (let i = 0; i < 30 && estimate(w) > minutes * 1.12; i++) {      // same length you asked for: fewer exercises before fewer sets
     const top = main.reduce((a, b) => (b.sets > a.sets ? b : a), main[0]);
-    if (main.length > 3) { const x = main.pop(); w.exercises.splice(w.exercises.indexOf(x), 1); } else if (top && top.sets > 1) top.sets--; else break;
+    const x = main.filter(e => !e.asked).pop(); if (main.length > 3 && x) { main.splice(main.indexOf(x), 1); w.exercises.splice(w.exercises.indexOf(x), 1); } else if (top && top.sets > 1) top.sets--; else break;
   }
   if (estimate) w.estimated_minutes = estimate(w);
   return w;
