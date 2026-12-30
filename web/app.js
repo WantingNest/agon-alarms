@@ -259,20 +259,7 @@ function toggleTaskDone(date, key) {
 }
 const normDays = days => Array.from({ length: 7 }, (_, i) => slotsOf((days || [])[i]));
 const getRoutine = () => { const r = { ...ROUTINE_DEFAULT, ...store.get('ic.routine', {}) }; r.days = normDays(r.days); return r; };
-const saveRoutine = r => { store.set('ic.routine', r); weekAlarmNudge(); headerSoon(); };
-/* iPhone: weekly Clock alarms were set before and the routine now differs → one quiet reminder to swap them. */
-let nudgeT = 0;
-function weekAlarmNudge() {
-  clearTimeout(nudgeT);
-  nudgeT = setTimeout(() => {
-    try {
-      const was = store.get('agon_week_alarms', null);
-      if (!was || isNative() || !isIOS()) return;
-      const now = JSON.stringify(weekClockItems());
-      if (now !== was && store.get('agon_week_nudged', '') !== now) { store.set('agon_week_nudged', now); toast('Routine changed: tap Alarms › Set my weekly alarms to swap them', 4500); }
-    } catch {}
-  }, 1500);
-}
+const saveRoutine = r => { store.set('ic.routine', r); headerSoon(); };
 /* Saved weekly routines (the library in Session): [{ id, name, days: [{ sid, start } | null ×7], ts }].
    One of them can be "in use": its days are copied into the repeating routine above. */
 const getRoutines = () => store.get('ic.routines', []).map(r => ({ ...r, days: normDays(r.days) }));
@@ -5505,8 +5492,34 @@ function dayCodes(days) {
   return [...out, ...left];
 }
 /** Runs the "AgonWeekly" Shortcut: adds this week's repeating alarms, then deletes the previous Agōn ones. */
+/* The Clock app only changes when its Shortcut runs, so Agōn keeps track of what it was last given and offers a one-tap swap. */
+const WEEK_KEY = 'agon_week_alarms';
+const clockSet = () => { const v = store.get(WEEK_KEY); if (!v) return null; try { return typeof v === 'string' ? JSON.parse(v) : v; } catch { return null; } };
+const weekSig = w => (w || []).map(x => `${x.at}|${x.label}|${[...x.days].sort()}`).sort().join('\n');
+const markClockSet = week => { store.set(WEEK_KEY, JSON.stringify(week)); setTimeout(checkClockAlarms, 300); };
+const clockOutdated = () => { const was = clockSet(); return !!was && weekSig(was) !== weekSig(weekClockItems()); };
+let clockLater = '', clockSeen = '';
+function checkClockAlarms() {
+  let bar = $('#clock-bar');
+  const week = isIOS() && !isNative() && clockOutdated() ? weekClockItems() : null, sig = week && weekSig(week) + '#';
+  const busy = player.running || makingNow() || document.querySelector('.sheet.open, .onboard:not([hidden])');
+  const settled = sig === clockSeen; clockSeen = sig;                    // wait until you've stopped editing
+  if (!week || sig === clockLater || busy || !settled) { if (bar) bar.hidden = true; return; }
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'clock-bar'; bar.className = 'clock-bar'; bar.setAttribute('role', 'status'); document.body.append(bar);
+    bar.addEventListener('click', e => {
+      if (e.target.closest('[data-cb-later]')) { clockLater = clockSeen; bar.hidden = true; }
+      else if (e.target.closest('[data-cb-go]')) { markClockSet(weekClockItems()); bar.hidden = true; }
+    });
+  }
+  if (bar.dataset.sig !== sig) {
+    bar.dataset.sig = sig;
+    bar.innerHTML = `<p><b>Your routine changed</b><span>${week.length ? 'Swap your old Clock alarms for the new ones.' : 'Your routine is empty. Remove its old Clock alarms.'}</span></p><div><button class="btn btn-secondary" type="button" data-cb-later>Later</button><a class="btn btn-go" href="${iosShortcutUrl(week)}" data-cb-go>${week.length ? 'Update alarms' : 'Remove alarms'}</a></div>`;
+  }
+  bar.hidden = false;
+}
 function iosShortcutUrl(items) {
-  const text = items.flatMap(x => dayCodes(x.days).map(c => `${fmtHM(x.at)}|${x.label.replace(/\s*[|\n]\s*/g, ' / ')}|${c}`)).join('\n');
+  const text = !items.length ? '-' : items.flatMap(x => dayCodes(x.days).map(c => `${fmtHM(x.at)}|${x.label.replace(/\s*[|\n]\s*/g, ' / ')}|${c}`)).join('\n');
   return `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT)}&input=text&text=${encodeURIComponent(text)}`;
 }
 function ensureClockSheet() {
@@ -5537,16 +5550,16 @@ function openClockSheet() {
           <span class="hint" style="display:block;margin-top:8px">In Safari: tap <b>Download</b>, tap the <b>download arrow</b> by the address bar, tap <b>AgonWeekly</b>, then <b>Add Shortcut</b>.</span>
           <a class="hint" style="display:block;padding:8px 0 2px;text-decoration:underline" href="./AgonWeekly.shortcut" target="_blank" rel="noopener">Safari didn't open? Use this link</a></div></li>
         <li><span class="aa-n">2</span><div>Come back here and tap <b>Set my weekly alarms</b>. Tap <b>Allow</b> when iPhone asks.
-          ${week.length ? `<a class="btn btn-go btn-block" style="margin-top:8px" href="${iosShortcutUrl(week)}" data-weekset>Set my weekly alarms (${week.length})</a>` : '<span class="hint">Your weekly routine is empty.</span>'}</div></li>
+          ${week.length ? `<a class="btn btn-go btn-block" style="margin-top:8px" href="${iosShortcutUrl(week)}" data-weekset>Set my weekly alarms (${week.length})</a>` : (clockSet() || []).length ? `<a class="btn btn-go btn-block" style="margin-top:8px" href="${iosShortcutUrl([])}" data-weekset>Remove old Agōn alarms</a>` : '<span class="hint">Your weekly routine is empty.</span>'}</div></li>
       </ol>
-      <p class="hint" style="margin:6px 0 0">They repeat every week. Changed your routine? Tap it again: old Agōn alarms get swapped for the new ones.</p>` : android ? '<p class="hint" style="margin:8px 0 0">Tap <b>Add</b> on each one: your Clock app opens with the alarm filled in. Tap <b>Save</b>.</p>'
+      <p class="hint" style="margin:6px 0 0">They repeat every week. When you change your routine, Agōn asks you to update: one tap deletes all the old Agōn alarms and sets the new ones. Alarms you made yourself are never touched.</p>` : android ? '<p class="hint" style="margin:8px 0 0">Tap <b>Add</b> on each one: your Clock app opens with the alarm filled in. Tap <b>Save</b>.</p>'
       : '<p class="hint" style="margin:8px 0 0">Open Agōn on your phone to add these to its Clock app.</p>'}
     <div class="clk-sound">
       <button class="btn btn-secondary btn-block" id="clock-sound" type="button">Download your coach's alarm sound</button>
       <p class="hint" style="margin:6px 0 0">${ios ? "Then make it a ringtone: open the file in <b>GarageBand</b> → Share → <b>Ringtone</b>. In Clock, edit an alarm → <b>Sound</b> → pick it."
         : "Then in your Clock app: edit an alarm → <b>Sound</b> / <b>Ringtone</b> → <b>Add</b> or <b>From files</b> → pick the downloaded file."}</p>
     </div>`;
-  el.querySelector('[data-weekset]')?.addEventListener('click', () => store.set('agon_week_alarms', JSON.stringify(week)));
+  el.querySelector('[data-weekset]')?.addEventListener('click', () => markClockSet(week));
   openSheet('#clock-sheet');
 }
 /** Your coach's alarm lines, three times over, as a WAV file to use as the alarm tone. */
@@ -5774,6 +5787,7 @@ async function init() {
   setInterval(() => { if (isNative()) nativeSync(); else aaSync(); }, 15000);
   setTimeout(() => { if (isNative()) nativeSync(true); }, 2000);
   setTimeout(() => aaSync(), 3000);
+  setInterval(() => { if (!document.hidden) checkClockAlarms(); }, 2500);
   document.addEventListener('visibilitychange', () => { if (document.hidden) aaSync(); });
   // first time in: show how real alarms work (iPhone)
   whenLoaded().then(() => setTimeout(maybeAATutorial, 1500));

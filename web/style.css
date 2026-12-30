@@ -2084,3 +2084,8 @@ html[data-bg="mountains"] .cmd > canvas { inset: 0 -14px; width: calc(100% + 28p
 .mk-q:empty { min-height: 0; margin: 0; }
 .mk .mk-opts .chip-opt, #rw-check .chips .chip-opt[aria-pressed="false"] { background: var(--surface-3) !important; border: 1px solid rgba(255, 255, 255, .16) !important; }
 .lv-desc + .field { margin-top: 16px; }
+
+/* ---- Routine changed: swap the Clock alarms ---- */
+.clock-bar { position: fixed; z-index: 60; left: 12px; right: 12px; bottom: calc(104px + env(safe-area-inset-bottom)); max-width: 460px; margin: 0 auto; padding: 14px; border-radius: 20px; background: var(--surface-3); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 14px 40px rgba(0, 0, 0, .55); }
+.clock-bar[hidden] { display: none; } .clock-bar p { margin: 0 0 12px; } .clock-bar b { display: block; } .clock-bar span { color: var(--muted); font-size: .9rem; } .clock-bar div { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; } .clock-bar .btn { min-height: 46px; margin: 0; }
+.clock-bar .btn { text-decoration: none; }
